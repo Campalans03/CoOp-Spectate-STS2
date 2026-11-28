@@ -115,7 +115,7 @@ public static class SpectateBoard
     /// </summary>
     private static bool IsPerPlayer(PowerModel power)
     {
-        return power.Target?.Player != null || power is ImpaledPower { Applier.Player: not null };
+        return power.Target?.Player != null || FoolCompat.IsImpaledByPlayer(power);
     }
 
     /// <summary>
