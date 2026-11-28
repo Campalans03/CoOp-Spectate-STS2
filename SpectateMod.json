@@ -8,7 +8,7 @@
   "has_pck": true,
   "has_dll": true,
   "dependencies": [
-    {"id": "BaseLib", "min_version": "3.4.7"}
+    {"id": "BaseLib", "min_version": "3.4.8"}
   ],
   "affects_gameplay": false
 }

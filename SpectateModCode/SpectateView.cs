@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using Godot;
 using HarmonyLib;
@@ -42,6 +43,7 @@ public static class SpectateView
     private static Vector2 _energyContainerHomePosition;
     private static bool _uiSwapped;
     private static bool _localStarCounterVisible;
+    private static bool _localFoolUiVisible;
 
     public static void Install(NCombatUi ui, CombatState state)
     {
@@ -56,6 +58,7 @@ public static class SpectateView
         _localEnergyCounter = ui._energyCounter;
         _energyContainerHomePosition = ui.EnergyCounterContainer.Position;
         _localStarCounterVisible = ui._starCounter.Visible;
+        _localFoolUiVisible = ui._foolCombatUi?.Visible ?? false;
 
         _hand = NSpectateHand.Create(ui.Hand);
         _hand.Visible = false;
@@ -268,6 +271,7 @@ public static class SpectateView
         RebindPile(_ui.DiscardPile, player);
         RebindPile(_ui.ExhaustPile, player);
         RebindStarCounter(player);
+        Safe.Run("show the watched player's Fool panel", () => RebindFoolUi(player));
         RebindEnergyCounter(player);
     }
 
@@ -340,6 +344,42 @@ public static class SpectateView
         {
             entry.pile.ContentsChanged -= entry.handler;
         }
+    }
+
+    /// <summary>
+    /// The Fool's arrows and melody symbols live in their own panel, bound to one player for good: left alone it keeps
+    /// showing our arrows (over the teammate's orb and piles) and never shows the teammate's. Like the star counter it
+    /// only ever turns itself on, so start each player from hidden and let Initialize decide; for ourselves, put back
+    /// whatever the game had.
+    /// </summary>
+    private static void RebindFoolUi(Player player)
+    {
+        NFoolCombatUi panel = _ui!._foolCombatUi;
+        if (panel == null || !GodotObject.IsInstanceValid(panel) || panel._player == player)
+        {
+            return;
+        }
+        if (panel._player == _localPlayer)
+        {
+            _localFoolUiVisible = panel.Visible;
+        }
+        if (panel._player != null && panel._isListeningToCombatState)
+        {
+            panel._player.PlayerCombatState.ArrowsChanged -= panel.UpdateArrows;
+            panel._player.PlayerCombatState.ArrowsChanged -= panel.RefreshVisibility;
+            CombatManager.Instance.StateTracker.CombatStateChanged -= panel.OnSymbolsChanged;
+            CombatManager.Instance.StateTracker.CombatStateChanged -= panel.RefreshVisibility;
+            panel._isListeningToCombatState = false;
+        }
+        foreach (NFoolCombatSymbol symbol in panel._symbolContainer.GetChildren().OfType<NFoolCombatSymbol>().ToList())
+        {
+            symbol.Visible = false;
+            panel._symbolContainer.RemoveChildSafely(symbol);
+            symbol.QueueFreeSafely();
+        }
+        panel.Visible = player == _localPlayer && _localFoolUiVisible;
+        panel.Initialize(player);
+        panel.SetMelodyAmounts();
     }
 
     /// <summary>

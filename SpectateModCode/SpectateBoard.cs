@@ -110,13 +110,22 @@ public static class SpectateBoard
     }
 
     /// <summary>
+    /// Whether a power is one of the per-player copies the game only shows to the player it belongs to: aimed at a
+    /// player, or (the Fool's Impaled arrows) applied by one and only shown to them.
+    /// </summary>
+    private static bool IsPerPlayer(PowerModel power)
+    {
+        return power.Target?.Player != null || power is ImpaledPower { Applier.Player: not null };
+    }
+
+    /// <summary>
     /// The player to look at an enemy's power as, or null to leave it to the game. A few enemies keep one copy of a
     /// power per player, each aimed at that player (The Insatiable's countdown, the card a Thieving Hopper or a Gremlin
     /// Merc made off with), and the game only ever shows the copy aimed at us. While watching somebody, theirs shows.
     /// </summary>
     public static Player? PowerViewer(PowerModel power)
     {
-        if (_state == null || _powersAimedAt == null || power.Target?.Player == null || power.Owner is not { IsEnemy: true })
+        if (_state == null || _powersAimedAt == null || !IsPerPlayer(power) || power.Owner is not { IsEnemy: true })
         {
             return null;
         }
@@ -320,7 +329,7 @@ public static class SpectateBoard
             // Some pets never get a bar, like the immortal Byrdpip; AnimateIn would show theirs anyway. Not judged by
             // IsInteractable: the game makes every pet of a teammate non-interactable, Osty included, and theirs does
             // get a bar while they are the one on show.
-            else if (node.Entity.IsAlive && node.Entity.Monster is not { IsInteractable: false })
+            else if (node.Entity.IsAlive && GameCompat.MonsterGetsHealthBar(node.Entity.Monster))
             {
                 node._stateDisplay.AnimateIn(HealthBarAnimMode.FromHidden);
             }
@@ -383,7 +392,7 @@ public static class SpectateBoard
 
     /// <summary>
     /// The combat-start layout puts the front player's Osty half a body plus 150px further out than
-    /// <see cref="NCreature.ScaleAndPositionOsty" /> does, and it is the latter that places Osty in play: every summon moves
+    /// NCreature's Osty scaling method (OstyScaleToSize, ScaleAndPositionOsty on the beta) does, and it is the latter that places Osty in play: every summon moves
     /// it there. Use that spot so Osty lands where it would stand if its owner were playing, not out in the enemies.
     /// </summary>
     private static void PlaceFrontOsty(List<NCreature> nodes)
@@ -435,7 +444,7 @@ public static class SpectateBoard
             }
             List<PowerModel> powers = creature.Entity.Powers.ToList();
             bool changed = false;
-            foreach (PowerModel power in powers.Where(p => p.Target?.Player != null))
+            foreach (PowerModel power in powers.Where(IsPerPlayer))
             {
                 bool shown = IsPowerShown(power) ?? power.IsVisible;
                 NPower? node = container._powerNodes.FirstOrDefault(n => n.Model == power);

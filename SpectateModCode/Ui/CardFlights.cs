@@ -86,7 +86,7 @@ public static class CardFlights
     public static void Exhaust(NCard node)
     {
         NCombatUi? ui = NCombatRoom.Instance?.Ui;
-        NCardExhaustVfx? burst = NCardExhaustVfx.Create(node);
+        Node? burst = GameCompat.CreateExhaustVfx(node);
         if (burst == null)
         {
             return;

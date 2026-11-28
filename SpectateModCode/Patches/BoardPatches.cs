@@ -50,10 +50,8 @@ public static class BoardPatches
         {
             return null;
         }
-        decimal damage = Hook.ModifyDamage(target.RunState, target.Creature.CombatState, target.Creature, owner,
-            intent.DamageCalc(), ValueProp.Move, null, null, ModifyDamageHookType.All, CardPreviewMode.None,
-            out IEnumerable<AbstractModel> _);
-        return Math.Max(0, (int)damage);
+        decimal? damage = GameCompat.ModifyDamage(target, owner, intent.DamageCalc());
+        return damage == null ? null : Math.Max(0, (int)damage.Value);
     }
 
     [HarmonyPrefix]
