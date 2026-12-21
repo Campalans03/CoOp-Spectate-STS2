@@ -170,6 +170,7 @@ public partial class NSpectateGridSync : Node
         {
             return;
         }
-        GridSelection.SetProgress(senderId, new GridSelection.Progress(message.marked, message.scroll));
+        Safe.Run("receive a teammate's grid progress", () =>
+            GridSelection.SetProgress(senderId, new GridSelection.Progress(message.marked, message.scroll)));
     }
 }

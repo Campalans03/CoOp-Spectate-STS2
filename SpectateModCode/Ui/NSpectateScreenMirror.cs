@@ -774,8 +774,7 @@ public partial class NSpectateScreenMirror : Control
 
     /// <summary>
     /// Keeps the grid in step with theirs: the same cards (a combat pile can change under it), the ones they have
-    /// marked lit up the way their screen lights them, and scrolled to where they are. Their scroll is fed to the grid
-    /// as its target, so it glides there as it would for them, and a turn of our own wheel is undone next frame.
+    /// marked lit up, and their scroll position once they report one for this choice.
     /// </summary>
     private void FillGrid(GridSelection.Choice choice)
     {
@@ -807,7 +806,10 @@ public partial class NSpectateScreenMirror : Control
             _grid.HighlightCard(card);
             _shownMarked.Add(card);
         }
-        _grid._targetDrag = progress.Scroll;
+        if (choice.ReportedScroll is float scroll)
+        {
+            _grid._targetDrag = scroll;
+        }
     }
 
     /// <summary>

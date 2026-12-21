@@ -28,6 +28,9 @@ public static class GridSelection
 
     public sealed class Choice
     {
+        // A progress message between choices must not pin the next grid to the top.
+        internal float? ReportedScroll { get; set; }
+
         public required Screen Screen { get; init; }
 
         /// <summary>
@@ -90,6 +93,10 @@ public static class GridSelection
     public static void SetProgress(ulong netId, Progress value)
     {
         progress[netId] = value;
+        if (choices.TryGetValue(netId, out Choice? choice) && float.IsFinite(value.Scroll))
+        {
+            choice.ReportedScroll = value.Scroll;
+        }
     }
 
     public static void Clear()
