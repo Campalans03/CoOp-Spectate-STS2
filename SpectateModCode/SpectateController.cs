@@ -68,6 +68,7 @@ public static class SpectateController
     {
         DetachFromCombat();
         Stop();
+        MiniWindows.Clear();
         _run = null;
     }
 
@@ -332,7 +333,8 @@ public static class SpectateController
     {
         if (LocalContext.IsMe(player))
         {
-            if (SpectateConfig.AutoSpectateAfterEndTurn && !IsSpectating)
+            // With a mini window up we are already watching; taking the whole screen over would only get in the way.
+            if (SpectateConfig.AutoSpectateAfterEndTurn && !IsSpectating && !MiniWindows.AnyOpen)
             {
                 Player? target = PickAutoTarget();
                 if (target != null)

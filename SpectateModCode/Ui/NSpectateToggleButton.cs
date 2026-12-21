@@ -18,7 +18,7 @@ namespace SpectateMod.SpectateModCode.Ui;
 /// </summary>
 public partial class NSpectateToggleButton : Control
 {
-    private const float buttonSize = 34f;
+    public const float buttonSize = 34f;
 
     /// <summary>Clearance between the end of the panel's own content and the eye.</summary>
     private const float panelGap = 8f;
@@ -97,17 +97,22 @@ public partial class NSpectateToggleButton : Control
     /// </summary>
     private void Reposition()
     {
-        if (_panel == null || !GodotObject.IsInstanceValid(_panel))
+        if (_panel != null && GodotObject.IsInstanceValid(_panel))
         {
-            return;
+            Position = SpotIn(_panel);
         }
-        float right = _panel.Size.X;
-        Control? top = _panel._topContainer;
+    }
+
+    /// <summary>Where the eye goes in a player's row, in the row's own space.</summary>
+    public static Vector2 SpotIn(NMultiplayerPlayerState panel)
+    {
+        float right = panel.Size.X;
+        Control? top = panel._topContainer;
         if (top != null && GodotObject.IsInstanceValid(top))
         {
             right = Mathf.Max(right, top.Position.X + top.Size.X);
         }
-        Position = new Vector2(right + panelGap, (_panel.Size.Y - Size.Y) * 0.5f);
+        return new Vector2(right + panelGap, (panel.Size.Y - buttonSize) * 0.5f);
     }
 
     public override void _Ready()

@@ -237,7 +237,7 @@ public partial class NSpectateDrawLayer : Control
     /// One colour per player, picked by their slot in the run rather than their character, so two players on the same
     /// character still read apart. Slots are part of the shared run state, so every client agrees on who is which.
     /// </summary>
-    private static Color ColorFor(ulong senderId)
+    public static Color ColorFor(ulong senderId)
     {
         IRunState? run = SpectateController.Run;
         Player? sender = run?.Players.FirstOrDefault(p => p.NetId == senderId);

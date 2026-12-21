@@ -27,6 +27,7 @@ public static class PlayerStatePatches
             }
             NSpectateToggleButton button = NSpectateToggleButton.Create(__instance.Player);
             button.AttachTo(__instance);
+            NSpectateWindowToggle.Create(__instance.Player).AttachTo(__instance);
         }
         catch (Exception e)
         {

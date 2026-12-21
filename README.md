@@ -23,6 +23,8 @@ Everything shown is the game's own screen filled with their cards, so it looks e
 
 - Click a **player box** on the right edge of the screen to watch that player; click it again to stop (click your own
   to come back).
+- **Middle click** a teammate or their player box in combat, or click the window button next to the eye in the party
+  list, to watch them in a mini window instead (see below).
 - End your turn and you automatically follow a teammate who is still playing.
 - If you die you keep watching whoever is still alive.
 - Hold **right click** and drag to draw on the watched player's screen. Lines fade on their own.
@@ -31,6 +33,19 @@ Everything shown is the game's own screen filled with their cards, so it looks e
 Look, don't touch: nothing you see can be played, bought or picked. The mod doesn't affect gameplay, so you can play
 with people who don't have it, although a few things (drawing, their shop, the Crystal Sphere, cards they mark before
 confirming) only come through when your teammate has it too. Every feature can be turned off in the mod settings.
+
+## Mini windows
+
+Watch your teammates in small windows over your own screen while you keep playing. One per teammate, as many as you like.
+
+- The **screen button** on a window switches between only their hand and the whole fight, with their hand, their cursor
+  and their targeting arrow in front of it.
+- Drag a window by its top bar and resize it from the corner. It remembers its place, size and view.
+- Minimise it to its top bar, expand it to full screen, or close it.
+- Point at a card to read it at full size.
+- While you play a card of your own the windows fade and let your mouse through.
+
+They only show during combat, and come back by themselves in the next one.
 
 ## Install
 

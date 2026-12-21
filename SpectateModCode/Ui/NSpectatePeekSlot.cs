@@ -77,6 +77,12 @@ public partial class NSpectatePeekSlot : Control
     public override void _GuiInput(InputEvent inputEvent)
     {
         base._GuiInput(inputEvent);
+        if (inputEvent is InputEventMouseButton { ButtonIndex: MouseButton.Middle, Pressed: true })
+        {
+            AcceptEvent();
+            Safe.Run("open a mini window from a player box", () => MiniWindows.Toggle(_player));
+            return;
+        }
         if (inputEvent is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true })
         {
             return;
@@ -120,6 +126,16 @@ public partial class NSpectatePeekSlot : Control
             : _hovered && _available ? hoverBorderColor
             : borderColor;
         DrawRect(box, border, filled: false, width: watching ? 3f : 2f);
+
+        if (MiniWindows.IsOpen(_player))
+        {
+            // Their mini window, as a little one in the corner in their colour.
+            Color color = NSpectateDrawLayer.ColorFor(_player.NetId);
+            Rect2 window = new(Size.X - 19f, Size.Y - 16f, 15f, 12f);
+            DrawRect(window, backgroundColor);
+            DrawRect(window, color, filled: false, width: 1.5f);
+            DrawRect(new Rect2(window.Position, new Vector2(window.Size.X, 4f)), color);
+        }
 
         if (IsMe)
         {

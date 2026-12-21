@@ -11,7 +11,8 @@ namespace SpectateMod.SpectateModCode.Ui;
 
 /// <summary>
 /// The mod's mouse input, for the whole run. While spectating, holding the right button draws on the teammate's screen
-/// wherever they are, the same button the map draws with. In combat, a left click on a player also spectates them.
+/// wherever they are, the same button the map draws with. In combat, a left click on a player also spectates them, and
+/// a middle click opens or closes their mini window (<see cref="MiniWindows" />); the game leaves that button alone there.
 /// Creature nodes have no press handler of their own, so this listens at the _Input stage and uses the node the mouse
 /// is already hovering (<see cref="NCreature.IsFocused" />) rather than hit-testing by hand.
 /// </summary>
@@ -52,7 +53,20 @@ public partial class NSpectateInput : Node
                     GetViewport().SetInputAsHandled();
                 }
                 return;
+            case InputEventMouseButton { ButtonIndex: MouseButton.Middle, Pressed: true }:
+                if (SpectateConfig.UseMiniWindows && IsCombatFree()
+                                                  && Safe.Run("open a mini window", TryToggleWindow, false))
+                {
+                    GetViewport().SetInputAsHandled();
+                }
+                return;
         }
+    }
+
+    private static bool TryToggleWindow()
+    {
+        NCreature? clicked = NCombatRoom.Instance!.CreatureNodes.FirstOrDefault(c => c.IsFocused && c.Entity.IsPlayer);
+        return clicked?.Entity.Player is { } player && MiniWindows.Toggle(player);
     }
 
     public override void _ExitTree()

@@ -1,4 +1,3 @@
-using System.Linq;
 using Godot;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Players;
@@ -52,25 +51,12 @@ public partial class NSpectateOverlay : Control
             return;
         }
 
-        // The synchronizer hands back a position relative to the control we pass in, so lift it to global space.
-        Vector2 cursor = ToGlobalPosition(sync.GetControlSpaceFocusPosition(target.NetId, this));
-        CardModel? picked = RunManager.Instance.HoveredModelTracker?.GetHoveredModel(target.NetId) as CardModel;
-        bool targeting = sync.GetIsTargeting(target.NetId);
+        RemotePlay play = RemotePlay.Read(target, sync, this);
+        Vector2 cursor = play.Cursor;
+        NCreature? aimed = play.Aimed;
+        _hand?.SetPlayState(play.Card, play.Visual, cursor, aimed?.Entity);
 
-        // NTargetManager only raises the targeting flag for cards that need a creature picked. A card that needs no
-        // target never sets it, so a held mouse button on a picked card is the game dragging it along the cursor.
-        NSpectateHand.PlayVisual visual = targeting
-            ? NSpectateHand.PlayVisual.Targeting
-            : picked != null && sync.GetMouseDown(target.NetId)
-                ? NSpectateHand.PlayVisual.Dragging
-                : NSpectateHand.PlayVisual.None;
-
-        // Handing the aimed creature to the hand lets the card redraw its numbers against that target, so a hit on
-        // something vulnerable reads as the damage it will really do rather than the card's printed value.
-        NCreature? aimed = targeting ? FindCreatureAt(cursor) : null;
-        _hand?.SetPlayState(picked, visual, cursor, aimed?.Entity);
-
-        if (!targeting)
+        if (!play.IsTargeting)
         {
             ClearTargeting();
             return;
@@ -124,12 +110,6 @@ public partial class NSpectateOverlay : Control
         return _arrow;
     }
 
-    // Control is a CanvasItem, not a Node2D, so it has no ToLocal/ToGlobal of its own.
-    private Vector2 ToGlobalPosition(Vector2 local)
-    {
-        return GetGlobalTransform() * local;
-    }
-
     /// <summary>The arrow starts at the mirrored card they picked up, or at their own creature if we can't find it.</summary>
     private Vector2? GetTargetingOrigin(Player target)
     {
@@ -145,14 +125,6 @@ public partial class NSpectateOverlay : Control
 
         NCreature? creature = NCombatRoom.Instance?.GetCreatureNode(target.Creature);
         return creature?.GetTopOfHitbox();
-    }
-
-    private static NCreature? FindCreatureAt(Vector2 globalCursor)
-    {
-        return NCombatRoom.Instance?.CreatureNodes
-            .FirstOrDefault(c => c.IsInteractable
-                                 && GodotObject.IsInstanceValid(c.Hitbox)
-                                 && c.Hitbox.GetGlobalRect().HasPoint(globalCursor));
     }
 
     /// <summary>Mirrors the reticle and the arrow tint on whatever the teammate's cursor is over.</summary>

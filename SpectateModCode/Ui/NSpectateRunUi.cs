@@ -113,6 +113,8 @@ public partial class NSpectateRunUi : Control
         this.AddChildSafely(NSpectateInput.Create(drawings));
         this.AddChildSafely(NSpectateHotkeys.Create(_run));
 
+        this.AddChildSafely(NSpectateWindows.Create());
+
         // Last, so the boxes sit above everything else here; the rest ignores the mouse, but the boxes have to get it.
         this.AddChildSafely(NSpectatePeekBar.Create(_run));
 
@@ -334,7 +336,7 @@ public partial class NSpectateRunUi : Control
         }
     }
 
-    private string Describe(Player viewed)
+    private static string Describe(Player viewed)
     {
         string text = $"Spectating {SpectateController.GetDisplayName(viewed)}";
         string? where = DescribeScreen(viewed);
@@ -345,7 +347,7 @@ public partial class NSpectateRunUi : Control
     /// Where the player is, from the screen the game already syncs for every peer. Null when there is nothing to add:
     /// in combat their screen is our screen.
     /// </summary>
-    private string? DescribeScreen(Player player)
+    public static string? DescribeScreen(Player player)
     {
         PeerInputSynchronizer? sync = RunManager.Instance.InputSynchronizer;
         NetScreenType screen = sync?.GetScreenType(player.NetId) ?? NetScreenType.None;
@@ -366,9 +368,9 @@ public partial class NSpectateRunUi : Control
     }
 
     /// <summary>Everybody is always in the same room, so where they are is where we are.</summary>
-    private string? DescribeRoom()
+    private static string? DescribeRoom()
     {
-        return _run.CurrentRoom?.RoomType switch
+        return SpectateController.Run?.CurrentRoom?.RoomType switch
         {
             RoomType.Shop => "in the shop",
             RoomType.Treasure => "at the treasure",

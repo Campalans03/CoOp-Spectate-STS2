@@ -145,6 +145,56 @@ public partial class NSpectateHand : Control
     private CardModel? _remoteHovered;
     private CardModel? _localHovered;
 
+    /// <summary>
+    /// Shown in a mini window instead of in place of our own hand. Then the board around it is still ours, so nothing
+    /// here may reach out to it: no flights to our pile buttons, no card on the cursor, and no draw order (ZIndex) that
+    /// would lift a card out of its window.
+    /// </summary>
+    private bool _windowed;
+
+    /// <summary>Draw order of the cards while <see cref="_windowed" />, in place of their ZIndex.</summary>
+    private readonly Dictionary<Control, int> _layers = new();
+
+    // Where things go in a window, in the hand's own space: it has no real hand to take them from, and less room above.
+    private const float windowNeighbourPush = 50f;
+    private const float windowPlayY = -215f;
+    private const float windowMarkedY = -255f;
+    private const float windowMarkedScale = 0.55f;
+    private static readonly Rect2 windowHeader = new(-700f, -425f, 1400f, 70f);
+
+    /// <summary>
+    /// The size of the board around the hand while its window shows the whole fight. Then a card they pick up goes where
+    /// it is on their screen, instead of being held out in front of the others.
+    /// </summary>
+    private Vector2? _board;
+
+    /// <summary>Tells a windowed hand whether it has the whole board around it, with the parent's space being the board's.</summary>
+    public void SetBoard(Vector2? board)
+    {
+        if (_board == board)
+        {
+            return;
+        }
+        _board = board;
+        Layout();
+    }
+
+    /// <summary>The card our own mouse is on, if any.</summary>
+    public CardModel? LocalHovered => _localHovered;
+
+    /// <summary>A hand for a mini window, dressed like <paramref name="realHand" /> but not tied to where it is.</summary>
+    public static NSpectateHand CreateWindowed(NPlayerHand realHand)
+    {
+        NSpectateHand node = Create(realHand);
+        node._windowed = true;
+        node._realHand = null;
+        node._selectionBackstop?.QueueFreeSafely();
+        node._selectionBackstop = null;
+        node._selectionHeader.Position = windowHeader.Position;
+        node._selectionHeader.Size = windowHeader.Size;
+        return node;
+    }
+
     public static NSpectateHand Create(NPlayerHand realHand)
     {
         NSpectateHand node = new()
@@ -378,12 +428,12 @@ public partial class NSpectateHand : Control
     /// <summary>Raises the card the teammate is pointing at, mirroring their hover.</summary>
     public void SetRemoteHovered(AbstractModel? model)
     {
-        CardModel? card = model as CardModel;
+        CardModel? card = model is CardModel hovered && _slots.ContainsKey(hovered) ? hovered : null;
         if (card == _remoteHovered)
         {
             return;
         }
-        _remoteHovered = card != null && _slots.ContainsKey(card) ? card : null;
+        _remoteHovered = card;
         Layout();
     }
 
@@ -520,11 +570,11 @@ public partial class NSpectateHand : Control
     {
         switch (from)
         {
-            case PileType.Draw or PileType.Discard or PileType.Exhaust when _player != null && CardFlights.PilesShow(_player):
+            case PileType.Draw or PileType.Discard or PileType.Exhaust when CanFlyToPiles:
                 slot.GlobalPosition = CardFlights.PileCentre(from.Value);
                 slot.Scale = Vector2.One;
                 break;
-            case PileType.Play:
+            case PileType.Play when !_windowed:
                 slot.GlobalPosition = CardFlights.PlayCentre();
                 slot.Scale = Vector2.One * CardFlights.PlayScale;
                 break;
@@ -538,6 +588,9 @@ public partial class NSpectateHand : Control
                 break;
         }
     }
+
+    /// <summary>Whether the pile buttons on the board show this player's piles, and this hand is on that board.</summary>
+    private bool CanFlyToPiles => !_windowed && _player != null && CardFlights.PilesShow(_player);
 
     /// <summary>
     /// A card of the teammate's landing in one of their piles. One that just left the hand flies there from its slot.
@@ -553,7 +606,7 @@ public partial class NSpectateHand : Control
             Dispatch(departure, type);
             return;
         }
-        if (!known || _player == null || !IsVisibleInTree())
+        if (!known || _player == null || _windowed || !IsVisibleInTree())
         {
             return;
         }
@@ -630,7 +683,7 @@ public partial class NSpectateHand : Control
             return;
         }
         node.CardHighlight.AnimHide();
-        if ((to is PileType.Discard or PileType.Draw) && _player != null && CardFlights.PilesShow(_player))
+        if ((to is PileType.Discard or PileType.Draw) && CanFlyToPiles)
         {
             _departing.Remove(departure);
             node.UpdateVisuals(to.Value, CardPreviewMode.Normal);
@@ -638,11 +691,12 @@ public partial class NSpectateHand : Control
             slot.QueueFreeSafely();
             return;
         }
-        if (to == PileType.Exhaust)
+        bool burns = to == PileType.Exhaust && !_windowed;
+        if (burns)
         {
             CardFlights.Exhaust(node);
         }
-        departure.Tween = CardFlights.FadeOut(slot, to != PileType.Exhaust, () =>
+        departure.Tween = CardFlights.FadeOut(slot, !burns, () =>
         {
             _departing.Remove(departure);
             Free(departure.Node, departure.Slot);
@@ -1000,6 +1054,7 @@ public partial class NSpectateHand : Control
         int count = Math.Min(visible.Count, maxLayoutCards);
         if (count <= 0)
         {
+            SortLayers();
             return;
         }
 
@@ -1040,7 +1095,7 @@ public partial class NSpectateHand : Control
             {
                 // The rest of the fan slides away from the card being read, exactly as RefreshLayout does it. The
                 // focused card's own push is zero, so the card you are pointing at never moves under your cursor.
-                float push = Mathf.Lerp(neighbourPush, 0f,
+                float push = Mathf.Lerp(_windowed && _board == null ? windowNeighbourPush : neighbourPush, 0f,
                     Mathf.Min(1f, (float)Mathf.Abs(focusIndex - i) / neighbourPushFalloff));
                 position += Vector2.Left * Mathf.Sign(focusIndex - i) * push;
             }
@@ -1049,7 +1104,7 @@ public partial class NSpectateHand : Control
             {
                 // Driven by the cursor or parked centre-bottom; either way it has left the fan.
                 slot.Rotation = 0f;
-                slot.ZIndex = 3;
+                SetLayer(slot, 3);
                 ApplyPlayVisual(slot);
             }
             else if (isFocus)
@@ -1063,7 +1118,7 @@ public partial class NSpectateHand : Control
                 slot.Rotation = 0f;
                 slot.Position = new Vector2(slot.Position.X, focusCentreY);
                 MoveTo(visible[i], slot, new Vector2(position.X, focusCentreY), 0f, Vector2.One);
-                slot.ZIndex = 2;
+                SetLayer(slot, 2);
             }
             else
             {
@@ -1071,7 +1126,7 @@ public partial class NSpectateHand : Control
                     position + (isSecondary ? Vector2.Up * secondaryRaise : Vector2.Zero),
                     isSecondary ? 0f : Mathf.RadToDeg(angle),
                     isSecondary ? Vector2.One : scale);
-                slot.ZIndex = isSecondary ? 1 : 0;
+                SetLayer(slot, isSecondary ? 1 : 0);
             }
 
             if (hitbox != null)
@@ -1085,6 +1140,38 @@ public partial class NSpectateHand : Control
                 hitbox.Scale = scale;
                 hitbox.Rotation = angle;
             }
+        }
+        SortLayers();
+    }
+
+    /// <summary>Lifts a card over its neighbours, by ZIndex or, in a window, by its place among them.</summary>
+    private void SetLayer(Control slot, int layer)
+    {
+        if (_windowed)
+        {
+            _layers[slot] = layer;
+        }
+        else
+        {
+            slot.ZIndex = layer;
+        }
+    }
+
+    private void SortLayers()
+    {
+        if (!_windowed)
+        {
+            return;
+        }
+        int index = _cardLayer.GetChildCount() - _slots.Count;
+        foreach (Control slot in _order.Where(_slots.ContainsKey).Select(c => _slots[c])
+                     .OrderBy(s => _layers.GetValueOrDefault(s)).ToList())
+        {
+            if (index >= 0 && slot.GetParent() == _cardLayer && slot.GetIndex() != index)
+            {
+                _cardLayer.MoveChild(slot, index);
+            }
+            index++;
         }
     }
 
@@ -1120,11 +1207,13 @@ public partial class NSpectateHand : Control
 
         Vector2 centre = MarkedRowCentre();
         CardModel? focus = _localHovered ?? _remoteHovered;
-        float x = -NCard.defaultSize.X * (shown.Count - 1) * 0.5f;
+        Vector2 small = _windowed ? Vector2.One * windowMarkedScale : NCardHolder.smallScale;
+        float step = NCard.defaultSize.X * (_windowed ? windowMarkedScale : 1f);
+        float x = -step * (shown.Count - 1) * 0.5f;
         foreach (CardModel card in shown)
         {
             Vector2 position = centre + new Vector2(x, 0f);
-            x += NCard.defaultSize.X;
+            x += step;
             Control slot = _slots[card];
             if (!GodotObject.IsInstanceValid(slot))
             {
@@ -1132,14 +1221,14 @@ public partial class NSpectateHand : Control
             }
             bool isFocus = card == focus;
             slot.Visible = true;
-            MoveTo(card, slot, position, 0f, isFocus ? Vector2.One : NCardHolder.smallScale);
-            slot.ZIndex = isFocus ? 2 : 1;
+            MoveTo(card, slot, position, 0f, isFocus && !_windowed ? Vector2.One : small);
+            SetLayer(slot, isFocus ? 2 : 1);
 
             if (_hitboxes.TryGetValue(card, out Control? hitbox) && GodotObject.IsInstanceValid(hitbox))
             {
                 hitbox.Visible = true;
                 hitbox.Position = position - NCard.defaultSize * 0.5f;
-                hitbox.Scale = NCardHolder.smallScale;
+                hitbox.Scale = small;
                 hitbox.Rotation = 0f;
             }
         }
@@ -1151,6 +1240,10 @@ public partial class NSpectateHand : Control
     /// </summary>
     private Vector2 MarkedRowCentre()
     {
+        if (_windowed)
+        {
+            return new Vector2(0f, windowMarkedY);
+        }
         Control? container = _realHand?._selectedHandCardContainer;
         if (container == null || !GodotObject.IsInstanceValid(container))
         {
@@ -1174,6 +1267,23 @@ public partial class NSpectateHand : Control
     /// </summary>
     private void ApplyPlayVisual(Control slot)
     {
+        if (_board is { } board)
+        {
+            // As below, but on the board in the window rather than the real one.
+            bool aiming = _playVisual == PlayVisual.Targeting;
+            _playTargetScale = Vector2.One * (aiming ? targetingScale : 1f);
+            _playTargetPosition = GetParentControl().GetGlobalTransform() * (aiming
+                ? new Vector2(board.X * 0.5f, board.Y - NCard.defaultSize.Y * targetingScale * 0.5f)
+                : _playCursor);
+            return;
+        }
+        if (_windowed)
+        {
+            // The cursor is out on the shared board; in here a card they have picked up is simply held out in front.
+            _playTargetScale = Vector2.One;
+            _playTargetPosition = GetGlobalTransform() * new Vector2(0f, windowPlayY);
+            return;
+        }
         if (_playVisual == PlayVisual.Targeting)
         {
             // NCardPlay.CenterCard: centred horizontally, sitting half a scaled card up from the bottom.
@@ -1196,6 +1306,11 @@ public partial class NSpectateHand : Control
         {
             return;
         }
+        if (_windowed)
+        {
+            // Again every frame: the window can be dragged while they hold the card.
+            ApplyPlayVisual(slot);
+        }
         float weight = Mathf.Min(1f, (float)delta * playLerpSpeed);
         slot.GlobalPosition = slot.GlobalPosition.Lerp(_playTargetPosition, weight);
         slot.Scale = slot.Scale.Lerp(_playTargetScale, weight);
@@ -1212,6 +1327,7 @@ public partial class NSpectateHand : Control
         _cards.Clear();
         _hitboxes.Clear();
         _targets.Clear();
+        _layers.Clear();
         _handedOff.Clear();
         _order.Clear();
     }
@@ -1255,6 +1371,10 @@ public partial class NSpectateHand : Control
         // The flash is ours, not pooled, and goes down with the slot.
         _flashes.Remove(card);
         _targets.Remove(card);
+        if (_slots.TryGetValue(card, out Control? layered))
+        {
+            _layers.Remove(layered);
+        }
         _handedOff.Remove(card);
 
         if (_hitboxes.Remove(card, out Control? hitbox) && GodotObject.IsInstanceValid(hitbox))
