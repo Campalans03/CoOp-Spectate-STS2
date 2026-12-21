@@ -34,13 +34,13 @@ confirming) only come through when your teammate has it too. Every feature can b
 
 ## Install
 
-Requires [BaseLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3737335127) and Slay the Spire 2 v0.107.0 or
-newer.
+Requires [BaseLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3737335127) 3.4.10 or newer and
+Slay the Spire 2 v0.111.1 or newer.
 
 - **Steam Workshop**: subscribe to the item above.
 - **Manually**: download the latest zip from [Releases](../../releases) and extract it into
-  `<Slay the Spire 2>/mods/SpectateMod/`, so that `SpectateMod.dll`, `SpectateMod.json` and `SpectateMod.pck` sit
-  together in that folder.
+  `<Slay the Spire 2>/mods/`. The zip holds a `SpectateMod` folder, so
+  `SpectateMod.dll`, `SpectateMod.json` and `SpectateMod.pck` end up together in `mods/SpectateMod/`.
 
 ## Reporting a bug
 
