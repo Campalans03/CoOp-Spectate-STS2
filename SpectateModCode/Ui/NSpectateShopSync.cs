@@ -77,7 +77,7 @@ public partial class NSpectateShopSync : Node
         }
         uint sold = 0;
         int index = 0;
-        foreach (MerchantEntry entry in inventory.AllEntries.Take(32))
+        foreach (MerchantEntry entry in GameCompat.ShopEntries(inventory).Take(32))
         {
             if (!entry.IsStocked)
             {

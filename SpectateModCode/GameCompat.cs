@@ -10,6 +10,7 @@ using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Merchant;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Hooks;
+using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.Cards;
 using MegaCrit.Sts2.Core.Rooms;
@@ -19,9 +20,9 @@ using MegaCrit.Sts2.Core.ValueProps;
 namespace SpectateMod.SpectateModCode;
 
 /// <summary>
-/// The few places where the public game (v0.107 to v0.112) and the beta (v0.113) differ, looked up at run time so one
-/// build loads on both. Each helper tries the beta's shape, then the public one, and falls back to doing nothing
-/// (null) when the game has neither, so one renamed member costs one feature instead of the whole mod.
+/// The few places where the public game (v0.107 to v0.112) and the beta (v0.113 to v0.115) differ, looked up at run
+/// time so one build loads on both. Each helper tries the beta's shape, then the public one, and falls back to doing
+/// nothing (null) when the game has neither, so one renamed member costs one feature instead of the whole mod.
 /// </summary>
 public static class GameCompat
 {
@@ -153,5 +154,48 @@ public static class GameCompat
             return slot >= 0 && slot < list.Count ? list[slot] as MerchantInventory : null;
         }
         return null;
+    }
+
+    // ---- MerchantInventory.AllEntries: an IEnumerable on the public game, a List on the beta ----
+
+    private static readonly PropertyInfo? _allEntries = AccessTools.Property(typeof(MerchantInventory), "AllEntries");
+
+    /// <summary>Everything in the shop, in the game's own order, or nothing when the game has no such list.</summary>
+    public static IEnumerable<MerchantEntry> ShopEntries(MerchantInventory inventory)
+    {
+        return _allEntries?.GetValue(inventory) as IEnumerable<MerchantEntry> ?? Array.Empty<MerchantEntry>();
+    }
+
+    // ---- CharacterModel.AddDetailsTo: the beta added the pronouns the event guessed for the Fool ----
+
+    private static readonly MethodInfo? _addDetailsTo = typeof(CharacterModel).GetMethods(All)
+        .FirstOrDefault(m => m.Name == "AddDetailsTo" && m.GetParameters().Length is 1 or 2);
+
+    /// <summary>Fills in what an event's text says about its owner's character, as NEventRoom does.</summary>
+    public static void AddOwnerDetails(EventModel eventModel, LocString text)
+    {
+        if (_addDetailsTo == null || eventModel.Owner is not { } owner)
+        {
+            return;
+        }
+        object?[] args = _addDetailsTo.GetParameters().Length == 1
+            ? new object?[] { text }
+            : new[]
+            {
+                text,
+                AccessTools.Property(typeof(EventModel), "FoolPronounGuess")?.GetValue(eventModel) ?? Type.Missing
+            };
+        _addDetailsTo.Invoke(owner.Character, args);
+    }
+
+    // ---- CardModel.UpgradeInternal: the beta added an optional "silent" flag ----
+
+    private static readonly MethodInfo? _upgrade = typeof(CardModel).GetMethods(All)
+        .FirstOrDefault(m => m.Name == "UpgradeInternal" && m.GetParameters().All(p => p.IsOptional));
+
+    /// <summary>Upgrades a copy of a card made for show; leaves it as it is when the game can't be asked to.</summary>
+    public static void Upgrade(CardModel card)
+    {
+        _upgrade?.Invoke(card, Enumerable.Repeat(Type.Missing, _upgrade.GetParameters().Length).ToArray());
     }
 }

@@ -394,14 +394,15 @@ public partial class NSpectateScreenMirror : Control
         EventModel eventModel;
         try
         {
-            // Both throw between events rather than returning nothing; that just means there is no event to show.
-            if (events.Events.Count == 0 || events.IsShared)
+            // Both throw between events rather than returning nothing; that just means there is no event to show. Asked
+            // this way rather than by counting EventSynchronizer.Events, whose type changed in v0.115.
+            if (events.IsShared)
             {
                 return null;
             }
             eventModel = events.GetEventForPlayer(player);
         }
-        catch (InvalidOperationException)
+        catch (Exception e) when (e is InvalidOperationException or ArgumentOutOfRangeException)
         {
             return null;
         }
@@ -602,7 +603,7 @@ public partial class NSpectateScreenMirror : Control
 
         MerchantInventory shop = (MerchantInventory)_source!;
         rug.Initialize(shop, MerchantRoom.Dialogue);
-        _shopEntries = shop.AllEntries.ToList();
+        _shopEntries = GameCompat.ShopEntries(shop).ToList();
         rug._slotsContainer.Position = new Vector2(rug._slotsContainer.Position.X, rugOpenY);
         Color shade = rug._backstop.Modulate;
         shade.A = rugBackstopAlpha;
@@ -853,8 +854,8 @@ public partial class NSpectateScreenMirror : Control
         LocString? description = eventModel.Description;
         if (description != null && description.Exists())
         {
-            eventModel.Owner!.Character.AddDetailsTo(description);
-            description.Add("IsMultiplayer", eventModel.Owner.RunState.Players.Count > 1);
+            GameCompat.AddOwnerDetails(eventModel, description);
+            description.Add("IsMultiplayer", eventModel.Owner!.RunState.Players.Count > 1);
             eventModel.DynamicVars.AddTo(description);
             _eventLayout.SetDescription(description.GetFormattedText());
         }
@@ -1517,7 +1518,7 @@ public partial class NSpectateScreenMirror : Control
             if (!_upgradedCopies.TryGetValue(card, out CardModel? upgraded))
             {
                 upgraded = (CardModel)card.MutableClone();
-                upgraded.UpgradeInternal();
+                GameCompat.Upgrade(upgraded);
                 _upgradedCopies[card] = upgraded;
             }
             node.Model = upgraded;
