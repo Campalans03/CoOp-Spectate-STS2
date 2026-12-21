@@ -416,6 +416,10 @@ public static class SpectateView
 
         ui.EnergyCounterContainer.AddChildSafely(next);
         ui._energyCounter = next;
+        if (next == _localEnergyCounter)
+        {
+            RefreshOwnEnergy(next);
+        }
         if (starWasChild)
         {
             star.Reparent(next);
@@ -429,6 +433,18 @@ public static class SpectateView
         {
             ShowOwnEnergy();
         }
+    }
+
+    // A cached counter misses energy changes while detached, and _Ready only runs once.
+    private static void RefreshOwnEnergy(NEnergyCounter counter)
+    {
+        Safe.Run("refresh our energy after reattaching the counter", () =>
+        {
+            if (counter.IsInsideTree() && counter._player.PlayerCombatState != null)
+            {
+                counter.RefreshLabel();
+            }
+        });
     }
 
     /// <summary>
@@ -445,6 +461,7 @@ public static class SpectateView
         }
 
         _ui.EnergyCounterContainer.AddChildSafely(own);
+        RefreshOwnEnergy(own);
         // Tucked against the big orb's top-left, overlapping it a little so the two read as one group. It scales from
         // its own top-left corner, so the offset is in fractions of the full-size orb.
         own.Scale = Vector2.One * ownEnergyScale;
