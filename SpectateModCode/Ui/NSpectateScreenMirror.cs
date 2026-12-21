@@ -289,7 +289,10 @@ public partial class NSpectateScreenMirror : Control
                 _source = mode == Mode.None ? null : source;
                 OpenScreen();
             }
-            Visible = _mode != Mode.None;
+            // They may have finished picking before us. Keep the transparent mouse blocker over our
+            // pending choice even when there is no longer a screen to copy.
+            Visible = _mode != Mode.None || (!_windowed && viewed != null
+                && Safe.Run("check for a local choice", HasLocalChoice, false));
             HideOurs(Visible);
             FitCursor();
 
@@ -1580,7 +1583,7 @@ public partial class NSpectateScreenMirror : Control
         // The shade always takes the mouse, so nothing of ours can be clicked through a copy; it is only seen where the
         // real screen has the overlay shade too. A rug, an event, the sphere or the campfire brings its own look.
         Color shade = _backstop.Modulate;
-        shade.A = _mode is Mode.Shop or Mode.Event or Mode.Sphere or Mode.RestSite ? 0f : 1f;
+        shade.A = _mode is Mode.None or Mode.Shop or Mode.Event or Mode.Sphere or Mode.RestSite ? 0f : 1f;
         _backstop.Modulate = shade;
         if (_windowed)
         {
@@ -1635,6 +1638,17 @@ public partial class NSpectateScreenMirror : Control
             _hidden[item] = item.Modulate;
             item.Modulate = Colors.Transparent;
         }
+    }
+
+    private static bool HasLocalChoice()
+    {
+        return NOverlayStack.Instance?.Peek() switch
+        {
+            NRewardsScreen or NChooseARelicSelection or NCardRewardSelectionScreen or NChooseACardSelectionScreen
+                or NChooseABundleSelectionScreen or NCardGridSelectionScreen or NCrystalSphereScreen => true,
+            null => NMerchantRoom.Instance?.Inventory?.IsOpen == true,
+            _ => false
+        };
     }
 
     /// <summary>
