@@ -55,10 +55,9 @@ public partial class NSpectateWindowToggle : Control
     public override void _Process(double delta)
     {
         base._Process(delta);
-        // Whether there is a combat to watch has no event of its own, so it is looked up; only a change redraws.
+        // Whether there is anything to watch has no event of its own, so it is looked up; only a change redraws.
         bool open = MiniWindows.IsOpen(_player);
-        Visible = SpectateConfig.ShowSpectateButtons && MiniWindows.IsFighting
-                                                     && (open || MiniWindows.CanOpen(_player));
+        Visible = SpectateConfig.ShowSpectateButtons && (open || MiniWindows.CanOpen(_player));
         if (!Visible || _panel == null || !GodotObject.IsInstanceValid(_panel))
         {
             return;

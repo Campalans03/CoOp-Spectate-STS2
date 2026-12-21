@@ -1,3 +1,4 @@
+using System.Linq;
 using Godot;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Cards;
@@ -7,15 +8,17 @@ using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Multiplayer.Game.PeerInput;
 using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.Combat;
+using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using MegaCrit.Sts2.Core.Nodes.Multiplayer;
 using MegaCrit.Sts2.Core.Runs;
 
 namespace SpectateMod.SpectateModCode.Ui;
 
 /// <summary>
-/// One teammate's side of the combat in a window of its own, over our own board: their hand as it is right now, the
-/// card they are pointing at or playing, and their energy, stars and piles. Look only, like everything mirrored.
-/// A button switches between only the hand and the whole fight with the hand in front of it, like a small screen.
+/// One teammate in a window of its own, over our own screen. In a fight: their hand as it is right now, the card they
+/// are pointing at or playing, and their energy, stars and piles. A button switches between only the hand and the whole
+/// fight with the hand in front of it, like a small screen. When they have a screen of their own up (shop, event,
+/// rewards, cards to choose from), in a fight or not, it shows that. Look only, like everything mirrored.
 /// <para>
 /// Everything inside is ours. The full-screen view gets by with re-pointing the board's own widgets at the teammate;
 /// here the board stays ours, and there can be several of these at once.
@@ -47,10 +50,24 @@ public partial class NSpectateWindow : Control
     private static readonly Color dimTextColor = new(0.80f, 0.76f, 0.70f);
     private static readonly Color outlineColor = new(0f, 0f, 0f, 0.8f);
 
+    private enum Showing
+    {
+        /// <summary>They have nothing up that isn't on our screen too; only the top bar is left.</summary>
+        Nothing,
+        Hand,
+        Fight,
+        Screen
+    }
+
+    private Showing _showing;
     private Control _stageClip = null!;
     private Control _stage = null!;
     private TextureRect _picture = null!;
     private TextureRect _cursor = null!;
+
+    /// <summary>Null when teammates' screens can't be shown.</summary>
+    private NSpectateScreenView? _screenView;
+    private TextureRect _screenPicture = null!;
     private NTargetingArrow? _arrow;
     private NCreature? _arrowAimed;
     private NSpectateWindowButton _viewButton = null!;
@@ -64,6 +81,11 @@ public partial class NSpectateWindow : Control
 
     private Control _info = null!;
     private Control _compactInfo = null!;
+
+    /// <summary>In place of <see cref="_info" /> while there is no fight.</summary>
+    private Control _runInfo = null!;
+    private Label _hp = null!;
+    private Label _gold = null!;
     private Control _grip = null!;
     private Label _status = null!;
     private Label _energy = null!;
@@ -74,29 +96,92 @@ public partial class NSpectateWindow : Control
     private Label _draw = null!;
     private Label _discard = null!;
     private Label _exhaust = null!;
-    private NSpectateHand _hand = null!;
+
+    /// <summary>Only during a fight, as is the real hand it was made for.</summary>
+    private NSpectateHand? _hand;
+    private NPlayerHand? _realHand;
     private MiniWindows.Layout _layout = null!;
     private Vector2 _grabbed;
     private bool _dragging;
+    private bool _dragged;
     private bool _resizing;
 
     public Player Player { get; private set; } = null!;
 
-    /// <summary>The combat this window was built for; the next one gets a new window.</summary>
-    public PlayerCombatState CombatState { get; private set; } = null!;
+    /// <summary>The fight they are in with us, if any.</summary>
+    public PlayerCombatState? CombatState { get; private set; }
 
-    /// <summary>Whether it needs the picture of the fight right now.</summary>
-    public bool ShowsBoard => _layout is { FullView: true, Minimised: false };
+    /// <summary>Whether it shows the whole fight right now.</summary>
+    public bool ShowsBoard => _showing == Showing.Fight && !_layout.Minimised;
+
+    /// <summary>Whether it shows a screen they have up right now.</summary>
+    public bool ShowsScreen => _showing == Showing.Screen && !_layout.Minimised;
+
+    /// <summary>Whether it needs the picture of the room right now.</summary>
+    public bool ShowsRoom => ShowsBoard || ShowsScreen;
+
+    private bool IsFolded => _layout.Minimised || _showing == Showing.Nothing;
 
     /// <summary>The part of the screen full view shows.</summary>
     public static Rect2 BoardRegion(Vector2 screen) => new(0f, boardTop, screen.X, screen.Y - boardTop);
 
-    private Vector2 StageSize => _layout.FullView ? BoardRegion(_screen).Size : handStageSize;
+    /// <summary>Outside of a fight there are only screens to show, so it keeps to one size there.</summary>
+    private bool IsWide => CombatState == null || _showing == Showing.Screen || _layout.FullView;
+
+    /// <summary>Where it was put, for a fight and for outside of one.</summary>
+    private Vector2 Place
+    {
+        get => CombatState == null ? _layout.RunPosition : _layout.Position;
+        set
+        {
+            if (CombatState == null)
+            {
+                _layout.RunPosition = value;
+            }
+            else
+            {
+                _layout.Position = value;
+            }
+        }
+    }
+
+    private Vector2 StageSize => IsWide ? BoardRegion(_screen).Size : handStageSize;
+
+    private float WantedWidth
+    {
+        get => IsWide ? _layout.FullWidth : _layout.HandWidth;
+        set
+        {
+            if (IsWide)
+            {
+                _layout.FullWidth = value;
+            }
+            else
+            {
+                _layout.HandWidth = value;
+            }
+        }
+    }
 
     /// <summary>The card in this window our mouse is on.</summary>
-    public CardModel? HoveredCard => _stageClip.IsVisibleInTree() ? _hand.LocalHovered : null;
+    public CardModel? HoveredCard => !_stageClip.IsVisibleInTree() ? null
+        : ShowsScreen ? CardOnScreen()
+        : _hand?.LocalHovered;
 
-    public static NSpectateWindow Create(Player player, NPlayerHand realHand)
+    /// <summary>The picture gets no mouse of its own, so what ours is on is worked out from the outside.</summary>
+    private CardModel? CardOnScreen()
+    {
+        Vector2 mouse = GetGlobalMousePosition();
+        if (_screenView == null || GetViewport().GuiGetHoveredControl() != this
+                                || !_stageClip.GetGlobalRect().HasPoint(mouse))
+        {
+            return null;
+        }
+        Vector2 onPicture = _screenPicture.GetGlobalTransform().AffineInverse() * mouse;
+        return _screenView.CardAt(onPicture / _screenPicture.Size * _screen);
+    }
+
+    public static NSpectateWindow Create(Player player)
     {
         NSpectateWindow node = new()
         {
@@ -105,19 +190,18 @@ public partial class NSpectateWindow : Control
             FocusMode = FocusModeEnum.None
         };
         node.Player = player;
-        node.CombatState = player.PlayerCombatState!;
         node._layout = MiniWindows.LayoutFor(player);
-        node.Build(realHand);
+        node.Build();
         return node;
     }
 
-    private void Build(NPlayerHand realHand)
+    private void Build()
     {
         Color color = NSpectateDrawLayer.ColorFor(Player.NetId);
-        // The game's own lettering, from the line the real hand shows while picking cards.
-        Font? font = realHand._selectionHeader is { } styled && GodotObject.IsInstanceValid(styled)
-            ? styled.GetThemeFont("normal_font")
-            : null;
+        // The game's own lettering and icons, from the top bar.
+        NTopBar? bar = NRun.Instance?.GlobalUi?.TopBar;
+        Font? font = Safe.Run<Font?>("find the lettering for a mini window",
+            () => bar?.Hp._hpLabel.GetThemeFont("font"), null);
 
         Panel background = new() { Name = "Background", MouseFilter = MouseFilterEnum.Ignore };
         background.SetAnchorsPreset(LayoutPreset.FullRect);
@@ -134,8 +218,6 @@ public partial class NSpectateWindow : Control
         };
         _stageClip.AddChildSafely(_picture);
         _stage = new Control { Name = "Scaled", MouseFilter = MouseFilterEnum.Ignore };
-        _hand = NSpectateHand.CreateWindowed(realHand);
-        _stage.AddChildSafely(_hand);
         _cursor = new TextureRect
         {
             Name = "Cursor",
@@ -145,7 +227,20 @@ public partial class NSpectateWindow : Control
         };
         _stage.AddChildSafely(_cursor);
         _stageClip.AddChildSafely(_stage);
+        _screenPicture = new TextureRect
+        {
+            Name = "Screen",
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.Scale,
+            MouseFilter = MouseFilterEnum.Ignore
+        };
+        _stageClip.AddChildSafely(_screenPicture);
         this.AddChildSafely(_stageClip);
+        if (MiniWindows.ShowsScreens)
+        {
+            _screenView = NSpectateScreenView.Create();
+            this.AddChildSafely(_screenView);
+        }
 
         Texture2D? energyIcon = Icon(Player.Character.CardPool.EnergyIconPath);
         _info = new HBoxContainer { Name = "Info", MouseFilter = MouseFilterEnum.Ignore };
@@ -156,6 +251,11 @@ public partial class NSpectateWindow : Control
         AddCounter(_info, Icon("res://images/packed/combat_ui/discard_pile.png"), font, out _discard);
         AddCounter(_info, Icon("res://images/packed/combat_ui/exhaust_pile.png"), font, out _exhaust);
         this.AddChildSafely(_info);
+        _runInfo = new HBoxContainer { Name = "RunInfo", MouseFilter = MouseFilterEnum.Ignore };
+        _runInfo.AddThemeConstantOverride("separation", 16);
+        AddCounter(_runInfo, IconOn(bar?.Hp), font, out _hp);
+        AddCounter(_runInfo, IconOn(bar?.Gold), font, out _gold);
+        this.AddChildSafely(_runInfo);
 
         this.AddChildSafely(BuildHeader(color, font, energyIcon));
 
@@ -295,11 +395,19 @@ public partial class NSpectateWindow : Control
         return Safe.Run<Texture2D?>("load a mini window icon", () => ResourceLoader.Load<Texture2D>(path), null);
     }
 
+    /// <summary>The icon a part of the top bar shows.</summary>
+    private static Texture2D? IconOn(Node? part)
+    {
+        return part == null || !GodotObject.IsInstanceValid(part)
+            ? null
+            : part.FindChildren("*", owned: false).OfType<TextureRect>().FirstOrDefault(t => t.Texture != null)?.Texture;
+    }
+
     public override void _Ready()
     {
         base._Ready();
         _screen = GetViewportRect().Size;
-        _hand.Bind(Player);
+        _screenView?.SetScreen(_screen);
         ApplyLayout();
     }
 
@@ -307,47 +415,66 @@ public partial class NSpectateWindow : Control
 
     private void ApplyLayout()
     {
-        float width = Mathf.Clamp(_layout.Width, minWidth, maxWidth);
+        float width = Mathf.Clamp(WantedWidth, minWidth, maxWidth);
         Vector2 stage = StageSize;
         float scale = width / stage.X;
         float stageHeight = stage.Y * scale;
-        bool minimised = _layout.Minimised;
+        bool folded = IsFolded;
         bool fullView = _layout.FullView;
+        bool fighting = CombatState != null;
+        bool screenUp = _showing == Showing.Screen;
 
-        _stageClip.Visible = !minimised;
-        _info.Visible = !minimised;
-        _grip.Visible = !minimised;
-        _compactInfo.Visible = minimised;
-        _viewButton.Visible = !minimised;
+        _stageClip.Visible = !folded;
+        _info.Visible = !folded && fighting;
+        _runInfo.Visible = !folded && !fighting;
+        _grip.Visible = !folded;
+        _compactInfo.Visible = _layout.Minimised && fighting;
+        // Nothing to switch between while one of their screens is up, and nothing to minimise when folded already.
+        _viewButton.Visible = !folded && !screenUp;
         _viewButton.On = fullView;
-        _picture.Visible = fullView;
+        _buttons[1].Visible = _layout.Minimised || !folded;
+        _picture.Visible = !screenUp && fullView;
+        _stage.Visible = !screenUp;
+        _screenPicture.Visible = screenUp;
 
-        Size = new Vector2(width, minimised ? headerHeight : headerHeight + stageHeight + infoHeight);
+        Size = new Vector2(width, folded ? headerHeight : headerHeight + stageHeight + infoHeight);
         _stageClip.Position = new Vector2(0f, headerHeight);
         _stageClip.Size = new Vector2(width, stageHeight);
         _picture.Size = _stageClip.Size;
+        _screenPicture.Position = -BoardRegion(_screen).Position * scale;
+        _screenPicture.Size = _screen * scale;
         _stage.Size = stage;
         _stage.Scale = Vector2.One * scale;
         // In full view the stage is their whole screen, so that everything on it has the place it has there.
         _stage.Position = fullView ? -BoardRegion(_screen).Position * scale : Vector2.Zero;
-        _hand.Position = fullView ? new Vector2(_screen.X * 0.5f, _screen.Y) : handOrigin;
-        _hand.SetBoard(fullView ? _screen : null);
+        if (_hand != null)
+        {
+            _hand.Position = fullView ? new Vector2(_screen.X * 0.5f, _screen.Y) : handOrigin;
+            _hand.SetBoard(fullView ? _screen : null);
+        }
         _info.Position = new Vector2(12f, headerHeight + stageHeight);
         _info.Size = new Vector2(width - 12f - gripSize, infoHeight);
+        _runInfo.Position = _info.Position;
+        _runInfo.Size = _info.Size;
         _grip.Position = Size - _grip.Size;
         KeepOnScreen();
     }
 
     /// <summary>
     /// Shown inside the screen without forgetting where it was put, so a smaller screen for one session doesn't lose
-    /// the place it had on the big one.
+    /// the place it had on the big one. Their screens come up by themselves and can be a lot bigger than what was there, so
+    /// those are brought all the way in, and the window goes back when they are done.
     /// </summary>
     private void KeepOnScreen()
     {
         Vector2 screen = GetViewportRect().Size;
         Vector2 position = new(
-            Mathf.Clamp(_layout.Position.X, minOnScreen - Size.X, Mathf.Max(0f, screen.X - minOnScreen)),
-            Mathf.Clamp(_layout.Position.Y, 0f, Mathf.Max(0f, screen.Y - headerHeight)));
+            Mathf.Clamp(Place.X, minOnScreen - Size.X, Mathf.Max(0f, screen.X - minOnScreen)),
+            Mathf.Clamp(Place.Y, 0f, Mathf.Max(0f, screen.Y - headerHeight)));
+        if (ShowsScreen)
+        {
+            position = Place.Clamp(Vector2.Zero, (screen - Size).Max(Vector2.Zero));
+        }
         if (Position != position)
         {
             Position = position;
@@ -357,6 +484,7 @@ public partial class NSpectateWindow : Control
     private void ToggleMinimised()
     {
         _layout.Minimised = !_layout.Minimised;
+        _showing = WhatToShow();
         ApplyLayout();
         MiniWindows.SaveLayouts();
     }
@@ -364,18 +492,19 @@ public partial class NSpectateWindow : Control
     private void ToggleFullView()
     {
         _layout.FullView = !_layout.FullView;
+        _showing = WhatToShow();
         ApplyLayout();
         if (_layout.FullView)
         {
             // It just grew, so bring the part that went off the screen back in.
-            Vector2 before = _layout.Position;
+            Vector2 before = Place;
             Vector2 room = (_screen - Size).Max(Vector2.Zero);
-            _layout.Position = before.Clamp(Vector2.Zero, room);
-            _movedFrom = _layout.Position == before ? null : before;
+            Place = before.Clamp(Vector2.Zero, room);
+            _movedFrom = Place == before ? null : before;
         }
         else if (_movedFrom is { } back)
         {
-            _layout.Position = back;
+            Place = back;
             _movedFrom = null;
         }
         KeepOnScreen();
@@ -395,14 +524,16 @@ public partial class NSpectateWindow : Control
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } press:
                 _dragging = press.Pressed;
                 _grabbed = OnScreen(header, press) - GlobalPosition;
-                if (!press.Pressed)
+                if (!press.Pressed && _dragged)
                 {
-                    _layout.Position = Position;
+                    Place = Position;
                     MiniWindows.SaveLayouts();
                 }
+                _dragged = false;
                 break;
             case InputEventMouseMotion motion when _dragging:
-                _layout.Position = OnScreen(header, motion) - _grabbed;
+                _dragged = true;
+                Place = OnScreen(header, motion) - _grabbed;
                 _movedFrom = null;
                 KeepOnScreen();
                 break;
@@ -426,7 +557,7 @@ public partial class NSpectateWindow : Control
                 Vector2 corner = OnScreen(_grip, motion) + _grabbed - GlobalPosition;
                 Vector2 stage = StageSize;
                 float byHeight = (corner.Y - headerHeight - infoHeight) * stage.X / stage.Y;
-                _layout.Width = Mathf.Clamp(Mathf.Max(corner.X, byHeight), minWidth, maxWidth);
+                WantedWidth = Mathf.Clamp(Mathf.Max(corner.X, byHeight), minWidth, maxWidth);
                 ApplyLayout();
                 break;
         }
@@ -447,13 +578,21 @@ public partial class NSpectateWindow : Control
 
     /// <summary>Called every frame by <see cref="NSpectateWindows" /> while the windows are on screen.</summary>
     /// <param name="screen">A control covering the whole screen, which their cursor is read against.</param>
-    /// <param name="picture">The fight, for full view.</param>
-    public void Refresh(Control screen, Texture2D? picture)
+    /// <param name="realHand">Our own hand, while there is a fight.</param>
+    /// <param name="picture">The room, for full view and behind their screens.</param>
+    public void Refresh(Control screen, NPlayerHand? realHand, Texture2D? picture)
     {
         Vector2 size = GetViewportRect().Size;
-        if (_screen != size)
+        bool changed = KeepUpWithFight(realHand) | _screen != size;
+        _screen = size;
+        // Minimised there is nobody to look at it, so no copy is kept up either. On the map they may have left a choice
+        // open behind it, which is not what they are looking at.
+        _screenView?.SetScreen(size);
+        _screenView?.Follow(_layout.Minimised || SpectateController.IsOnMap(Player) ? null : Player);
+        Showing showing = WhatToShow();
+        if (changed || showing != _showing)
         {
-            _screen = size;
+            _showing = showing;
             ApplyLayout();
         }
         KeepOnScreen();
@@ -461,6 +600,16 @@ public partial class NSpectateWindow : Control
         {
             _picture.Texture = picture;
         }
+        RefreshScreen(picture);
+        _buttons[2].Visible = SpectateController.CanSpectate(Player);
+        if (_hand == null || CombatState == null)
+        {
+            Set(_hp, $"{Player.Creature.CurrentHp}/{Player.Creature.MaxHp}");
+            Set(_gold, Player.Gold.ToString());
+            Set(_status, Hint() ?? Status(default));
+            return;
+        }
+
         PeerInputSynchronizer? sync = RunManager.Instance.InputSynchronizer;
         RemotePlay play = sync == null ? default : RemotePlay.Read(Player, sync, screen);
 
@@ -491,10 +640,77 @@ public partial class NSpectateWindow : Control
         Set(_status, Hint() ?? Status(play));
     }
 
+    /// <summary>In the order they cover each other for them: a screen of theirs, then the fight.</summary>
+    private Showing WhatToShow()
+    {
+        if (!_layout.Minimised && _screenView is { IsUp: true })
+        {
+            return Showing.Screen;
+        }
+        return CombatState == null ? Showing.Nothing : _layout.FullView ? Showing.Fight : Showing.Hand;
+    }
+
+    /// <summary>A hand for every fight they are in with us, and none in between.</summary>
+    /// <returns>Whether that changed.</returns>
+    private bool KeepUpWithFight(NPlayerHand? realHand)
+    {
+        PlayerCombatState? combat = realHand != null && MiniWindows.IsFightingWith(Player)
+            ? Player.PlayerCombatState
+            : null;
+        if (combat == CombatState && (combat == null || realHand == _realHand))
+        {
+            return false;
+        }
+        CombatState = combat;
+        _movedFrom = null;
+        _realHand = combat == null ? null : realHand;
+        _hand?.QueueFreeSafely();
+        _hand = null;
+        _arrow?.QueueFreeSafely();
+        _arrow = null;
+        _arrowAimed = null;
+        _cursor.Visible = false;
+        if (combat != null)
+        {
+            _hand = NSpectateHand.CreateWindowed(realHand!);
+            _stage.AddChildSafely(_hand);
+            _stage.MoveChildSafely(_hand, 0);
+            _hand.Bind(Player);
+        }
+        return true;
+    }
+
+    private void RefreshScreen(Texture2D? room)
+    {
+        if (_screenView == null)
+        {
+            return;
+        }
+        if (!ShowsScreen)
+        {
+            _screenView.Rest();
+            return;
+        }
+        float stretch = GetViewport().GetFinalTransform().Scale.X;
+        _screenView.Draw(room, BoardRegion(_screen), Size.X * stretch);
+        _screenPicture.Texture ??= _screenView.Picture;
+    }
+
+    /// <summary>The windows are off the screen for now, so nothing needs drawing.</summary>
+    /// <param name="letGo">Whether to take down the copy of their screen too, as when full screen has one of its own.</param>
+    public void Rest(bool letGo)
+    {
+        _screenView?.Rest();
+        if (letGo)
+        {
+            _screenView?.Follow(null);
+        }
+    }
+
     /// <summary>Their targeting arrow, from the card they are aiming to their cursor, in full view.</summary>
     private void RefreshArrow(bool aiming, RemotePlay play)
     {
-        if (!aiming || play.Card == null || _hand.GetCardCenter(play.Card) is not { } card)
+        if (!aiming || play.Card == null || _hand?.GetCardCenter(play.Card) is not { } card)
         {
             if (_arrow is { Visible: true })
             {
@@ -578,6 +794,6 @@ public partial class NSpectateWindow : Control
         {
             return where;
         }
-        return CombatManager.Instance.IsPlayerReadyToEndTurn(Player) ? "turn ended" : "";
+        return CombatState != null && CombatManager.Instance.IsPlayerReadyToEndTurn(Player) ? "turn ended" : "";
     }
 }

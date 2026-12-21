@@ -166,15 +166,17 @@ Everything you see is the game's own screen, filled with their cards, so it look
 [*][b]Player boxes[/b] on the right edge of the screen, there for the whole run. [b]Click[/b] one to watch that player until you click again (click your own to come back).
 [*][b]End your turn[/b] and you automatically follow a teammate who is still playing.
 [*][b]Click a teammate[/b] in combat, or the eye next to their icon in the party list.
-[*][b]Middle click a teammate[/b] in combat, or the window button next to the eye, to watch them in a mini window instead.
+[*][b]The window button[/b] next to the eye, or a [b]middle click[/b] on a player box (or on the teammate in combat), to watch them in a mini window instead.
 [*][b]Died?[/b] You keep watching whoever is still alive instead of staring at your corpse.
 [*]Your own turn, your own card choices, and opening your own map always bring you back to your screen.
 [/list]
 
 [h2]Mini windows[/h2]
-Keep playing your own turn while you watch your teammates in small windows over your screen, one for each of them if you like.
+Keep playing while you watch your teammates in small windows over your screen, one for each of them if you like.
 [list]
-[*]A button on each window switches between [b]only their hand[/b] and [b]the whole fight[/b], with their cursor and targeting arrow.
+[*][b]In combat[/b] you see their hand. A button on the window switches between [b]only their hand[/b] and [b]the whole fight[/b], with their cursor and targeting arrow.
+[*][b]Outside combat[/b] you see the screen they have open: rewards, card choices, shop, events, Neow, the Crystal Sphere and the rest site, while you use your own.
+[*]They stay open from room to room, over your map too, and fold away when there is nothing to see.
 [*]Drag them, resize them, minimise them, or expand one to full screen. They remember where you put them.
 [*]Point at a card to read it at full size.
 [*]They fade and let your mouse through while you play a card of your own.

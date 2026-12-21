@@ -57,8 +57,8 @@ public class SpectateConfig : SimpleModConfig
     public static bool DrawOnClick { get; set; } = true;
 
     /// <summary>
-    /// In combat, middle click a teammate (or the window button by their name) to watch them in a small window of their
-    /// own while keeping our own board. One window per teammate, as many as we like.
+    /// Middle click a teammate (or the window button by their name) to watch them in a small window of their own while
+    /// keeping our own screen. One window per teammate, as many as we like.
     /// </summary>
     public static bool UseMiniWindows { get; set; } = true;
 

@@ -11,8 +11,8 @@ namespace SpectateMod.SpectateModCode;
 
 /// <summary>
 /// Which teammates we have in a mini window (<see cref="Ui.NSpectateWindow" />), and where each window goes. A window
-/// stays open from one combat to the next until it is closed, and only ever shows during combat, on our own board:
-/// watching somebody full screen puts them all away until we are back.
+/// stays open from room to room until it is closed, showing their side of the fight or the screen they have up, and folds
+/// to its top bar when there is nothing to see. Watching somebody full screen puts them all away until we are back.
 /// </summary>
 public static class MiniWindows
 {
@@ -21,31 +21,17 @@ public static class MiniWindows
     {
         public Vector2 Position { get; set; }
 
+        /// <summary>The same outside of a fight, where other things are in the way and every window is a big one.</summary>
+        public Vector2 RunPosition { get; set; }
+
         /// <summary>How wide it is with only the hand in it.</summary>
         public float HandWidth { get; set; }
 
-        /// <summary>How wide it is with the whole fight in it, which needs more room.</summary>
+        /// <summary>How wide it is with the whole fight or one of their screens in it, which needs more room.</summary>
         public float FullWidth { get; set; }
 
         /// <summary>Whether it shows the whole fight, or only the hand.</summary>
         public bool FullView { get; set; }
-
-        /// <summary>The width of whichever of the two is showing.</summary>
-        public float Width
-        {
-            get => FullView ? FullWidth : HandWidth;
-            set
-            {
-                if (FullView)
-                {
-                    FullWidth = value;
-                }
-                else
-                {
-                    HandWidth = value;
-                }
-            }
-        }
 
         public bool Minimised { get; set; }
     }
@@ -60,15 +46,30 @@ public static class MiniWindows
     private const int defaultColumns = 3;
     private const float defaultRowHeight = 260f;
 
+    // Outside of a fight two fit side by side, between the party list and the player boxes, and a third goes below.
+    private static readonly Vector2 firstRunPosition = new(484f, 160f);
+    private const float defaultRunGap = 8f;
+    private const float defaultRunRowHeight = 432f;
+
     private static readonly HashSet<ulong> open = new();
     private static readonly Dictionary<int, Layout> layouts = new();
     private static ConfigFile? _file;
 
     /// <summary>
     /// Whether a fight is going on. The combat itself stays around behind the rewards after it, when there is no hand
-    /// left to show and a window would only be in the way.
+    /// left to show.
     /// </summary>
     public static bool IsFighting => SpectateController.State != null && CombatManager.Instance.IsInProgress;
+
+    /// <summary>Whether windows can show the screens of teammates, and so have a use outside of a fight.</summary>
+    public static bool ShowsScreens => MainFile.MirrorPatchesApplied;
+
+    /// <summary>Whether the player is taking part in the fight we are in, so there is a hand to show.</summary>
+    public static bool IsFightingWith(Player player)
+    {
+        return IsFighting && player.PlayerCombatState != null
+                          && SpectateController.State?.Players.Contains(player) == true;
+    }
 
     public static bool AnyOpen => SpectateConfig.UseMiniWindows && open.Count > 0;
 
@@ -77,12 +78,18 @@ public static class MiniWindows
         return SpectateConfig.UseMiniWindows && open.Contains(player.NetId);
     }
 
-    /// <summary>Whether there is anything to show in a window: a teammate taking part in the combat we are in.</summary>
+    /// <summary>
+    /// Whether a window for them makes sense: any teammate outside of a fight, whatever they are doing, and in one only
+    /// those still in it.
+    /// </summary>
     public static bool CanOpen(Player? player)
     {
-        return SpectateConfig.UseMiniWindows && IsFighting && player != null && !LocalContext.IsMe(player)
-               && SpectateController.State?.Players.Contains(player) == true
-               && player.PlayerCombatState != null && player.Creature is { IsAlive: true };
+        if (!SpectateConfig.UseMiniWindows || player == null || LocalContext.IsMe(player)
+            || SpectateController.Run?.Players.Contains(player) != true)
+        {
+            return false;
+        }
+        return IsFighting ? IsFightingWith(player) && player.Creature is { IsAlive: true } : ShowsScreens;
     }
 
     /// <returns>Whether a window was opened or closed.</returns>
@@ -141,6 +148,9 @@ public static class MiniWindows
             Position = firstPosition + new Vector2(
                 place % defaultColumns * (defaultWidth + defaultGap),
                 place / defaultColumns * defaultRowHeight),
+            RunPosition = firstRunPosition + new Vector2(
+                (place % 3 == 2 ? 0.5f : place % 3) * (defaultFullWidth + defaultRunGap),
+                place % 3 == 2 ? defaultRunRowHeight : 0f),
             HandWidth = defaultWidth,
             FullWidth = defaultFullWidth
         };
@@ -161,6 +171,7 @@ public static class MiniWindows
             return;
         }
         layout.Position = _file.GetValue(section, "position", layout.Position).AsVector2();
+        layout.RunPosition = _file.GetValue(section, "run_position", layout.RunPosition).AsVector2();
         layout.HandWidth = _file.GetValue(section, "width", layout.HandWidth).AsSingle();
         layout.FullWidth = _file.GetValue(section, "full_width", layout.FullWidth).AsSingle();
         layout.FullView = _file.GetValue(section, "full_view", false).AsBool();
@@ -177,6 +188,7 @@ public static class MiniWindows
             {
                 string section = Section(place);
                 _file.SetValue(section, "position", layout.Position);
+                _file.SetValue(section, "run_position", layout.RunPosition);
                 _file.SetValue(section, "width", layout.HandWidth);
                 _file.SetValue(section, "full_width", layout.FullWidth);
                 _file.SetValue(section, "full_view", layout.FullView);

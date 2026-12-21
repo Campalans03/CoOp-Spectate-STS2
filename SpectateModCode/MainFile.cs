@@ -23,7 +23,7 @@ public partial class MainFile : Node
     private static readonly Type[] mirrorPatches =
     {
         typeof(MirrorScreenPatches), typeof(EventMirrorPatches), typeof(RewardButtonPatches),
-        typeof(MerchantSlotPatches)
+        typeof(MerchantSlotPatches), typeof(WindowMirrorPatches), typeof(WindowHotkeyPatches)
     };
 
     /// <summary>False when any of <see cref="mirrorPatches" /> failed to apply, which turns screen mirroring off.</summary>

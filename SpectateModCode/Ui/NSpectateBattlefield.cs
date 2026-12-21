@@ -2,16 +2,16 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using MegaCrit.Sts2.Core.Helpers;
-using MegaCrit.Sts2.Core.Nodes.Rooms;
 
 namespace SpectateMod.SpectateModCode.Ui;
 
 /// <summary>
-/// A live picture of the fight without anything on top of it: background, creatures, health bars and intents, but no
-/// hands, menus or windows. It is what a mini window in full view shows behind the teammate's hand.
+/// A live picture of the room we are all in without anything on top of it. In a fight that is background, creatures,
+/// health bars and intents, but no hands, menus or windows. It is what a mini window shows behind the teammate's hand,
+/// or behind the screen they have up.
 /// <para>
 /// It is a second look at the very same scene, not a copy of it, so it can't go out of step. Everybody is in the same
-/// fight, so one picture does for every window, however many are open.
+/// room, so one picture does for every window, however many are open.
 /// </para>
 /// <para>
 /// What must stay out of the picture is told apart by its visibility layer. The game's own viewport draws every layer,
@@ -29,6 +29,9 @@ public partial class NSpectateBattlefield : Node
     private const int widthStep = 64;
 
     private SubViewport _viewport = null!;
+
+    /// <summary>What the picture is of right now.</summary>
+    private Node? _subject;
 
     /// <summary>Everything we moved out of the picture: where it was in the tree and the layer it had.</summary>
     private readonly Dictionary<CanvasItem, (Node parent, uint layer)> _outside = new();
@@ -50,10 +53,12 @@ public partial class NSpectateBattlefield : Node
     }
 
     /// <summary>Keeps the picture going for this frame.</summary>
-    /// <param name="room">The fight.</param>
+    /// <param name="subject">What to show, with everything below it.</param>
+    /// <param name="alsoIn">Nodes beside the way down to it that belong in the picture too.</param>
+    /// <param name="leaveOut">Nodes below it that don't: our own shop or event, say.</param>
     /// <param name="region">The part of the screen to show.</param>
     /// <param name="width">How many real pixels wide it is shown at its largest.</param>
-    public void Show(NCombatRoom room, Rect2 region, float width)
+    public void Show(Node subject, Node?[] alsoIn, Node?[] leaveOut, Rect2 region, float width)
     {
         World2D world = GetViewport().FindWorld2D();
         if (_viewport.World2D != world)
@@ -69,7 +74,12 @@ public partial class NSpectateBattlefield : Node
         }
         float scale = size.X / region.Size.X;
         _viewport.CanvasTransform = new Transform2D(0f, Vector2.One * scale, 0f, -region.Position * scale);
-        KeepOutside(room);
+        if (_subject != subject)
+        {
+            PutAllBack();
+            _subject = subject;
+        }
+        KeepOutside(subject, alsoIn, leaveOut);
         _viewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Always;
     }
 
@@ -81,6 +91,12 @@ public partial class NSpectateBattlefield : Node
             return;
         }
         _viewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
+        _subject = null;
+        PutAllBack();
+    }
+
+    private void PutAllBack()
+    {
         foreach (CanvasItem item in _outside.Keys.ToList())
         {
             PutBack(item);
@@ -94,10 +110,10 @@ public partial class NSpectateBattlefield : Node
     }
 
     /// <summary>
-    /// A layer counts for everything below a node as well, so only what hangs beside the way down to the fight has to
+    /// A layer counts for everything below a node as well, so only what hangs beside the way down to the room has to
     /// be moved. Looked at every frame, as the game adds to those places all the time.
     /// </summary>
-    private void KeepOutside(NCombatRoom room)
+    private void KeepOutside(Node subject, Node?[] alsoIn, Node?[] leaveOut)
     {
         // Something of the game's that has moved on may be a pooled node, which has to leave here as it came.
         foreach ((CanvasItem item, (Node parent, _)) in _outside.ToList())
@@ -108,13 +124,21 @@ public partial class NSpectateBattlefield : Node
             }
         }
 
+        foreach (Node? node in leaveOut)
+        {
+            if (node != null && GodotObject.IsInstanceValid(node))
+            {
+                MoveOutside(node);
+            }
+        }
+
         Node root = GetTree().Root;
-        Node inside = room.SceneContainer;
+        Node inside = subject;
         while (inside != root && inside.GetParent() is { } parent)
         {
             foreach (Node beside in parent.GetChildren())
             {
-                if (beside != inside && beside != room.CombatVfxContainer && beside != room.BackCombatVfxContainer)
+                if (beside != inside && !alsoIn.Contains(beside))
                 {
                     MoveOutside(beside);
                 }

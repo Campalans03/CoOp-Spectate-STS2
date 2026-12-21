@@ -80,7 +80,7 @@
   "SPECTATEMOD-DRAW_ON_CLICK.description": "While spectating, hold the right mouse button and drag to draw on the teammate's screen. Anyone else watching them sees it too, and the line wipes itself away a moment later. Both of you need this mod.",
 
   "SPECTATEMOD-USE_MINI_WINDOWS.title": "Mini windows",
-  "SPECTATEMOD-USE_MINI_WINDOWS.description": "In combat, middle click a teammate, or the window button next to their name, to watch their hand in a small window while you keep playing. Drag it by the top bar, resize it from the corner. A button on it switches between only their hand and the whole fight. You can have one open for every teammate.",
+  "SPECTATEMOD-USE_MINI_WINDOWS.description": "Click the window button next to a teammate's name, or middle click them in combat, to watch them in a small window while you keep playing. It shows their hand in combat, and their shop, event, rewards and card choices as they open them. Drag it by the top bar, resize it from the corner. In combat, a button on it switches between only their hand and the whole fight. You can have one open for every teammate.",
 
   "SPECTATEMOD-REPLACE_HAND.title": "Replace your hand",
   "SPECTATEMOD-REPLACE_HAND.description": "Show the spectated teammate's hand in place of your own.",

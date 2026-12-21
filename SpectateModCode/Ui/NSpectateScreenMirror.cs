@@ -59,6 +59,11 @@ namespace SpectateMod.SpectateModCode.Ui;
 /// list and menus, as theirs would be. While it is up our own overlays are faded out, and it takes the mouse so
 /// nothing of ours can be clicked through it.
 /// </para>
+/// <para>
+/// A mini window has one of its own as well (<see cref="CreateForWindow" />), drawn small in a picture of its own
+/// (<see cref="NSpectateScreenView" />). That one follows the window's teammate, leaves our own screens alone, and the
+/// mouse never reaches it.
+/// </para>
 /// </summary>
 public partial class NSpectateScreenMirror : Control
 {
@@ -91,6 +96,19 @@ public partial class NSpectateScreenMirror : Control
 
     /// <summary>Where the real rewards screen parks its list when it isn't scrolled (its _targetDragPos).</summary>
     private const float rewardListTop = 35f;
+
+    /// <summary>A mini window's copy, rather than the one that takes the place of our screen.</summary>
+    private bool _windowed;
+
+    /// <summary>Whose screen a mini window's copy shows. Not used by the full screen one.</summary>
+    public Player? Watched { get; set; }
+
+    /// <summary>Whether they have a screen up that we can show.</summary>
+    public bool IsUp => _mode != Mode.None;
+
+    /// <summary>The cards on the open copy, and when they were last looked up.</summary>
+    private List<NCard> _cardNodes = new();
+    private ulong _cardNodesAt;
 
     private Control _backstop = null!;
     private Control? _screen;
@@ -173,6 +191,14 @@ public partial class NSpectateScreenMirror : Control
         return node;
     }
 
+    /// <summary>One for a mini window, following <see cref="Watched" />.</summary>
+    public static NSpectateScreenMirror CreateForWindow()
+    {
+        NSpectateScreenMirror node = Create();
+        node._windowed = true;
+        return node;
+    }
+
     public override void _Ready()
     {
         base._Ready();
@@ -218,6 +244,13 @@ public partial class NSpectateScreenMirror : Control
             _sync = null;
         }
         CloseScreen();
+        _mode = Mode.None;
+        _player = null;
+        _source = null;
+        if (_windowed)
+        {
+            return;
+        }
         HideOurs(false);
         CardChoice.Clear();
     }
@@ -226,7 +259,7 @@ public partial class NSpectateScreenMirror : Control
     {
         base._Process(delta);
 
-        Player? viewed = SpectateController.Viewed;
+        Player? viewed = _windowed ? Watched : SpectateController.Viewed;
         Mode mode = Mode.None;
         object? source = null;
         try
@@ -258,6 +291,7 @@ public partial class NSpectateScreenMirror : Control
             }
             Visible = _mode != Mode.None;
             HideOurs(Visible);
+            FitCursor();
 
             switch (_source)
             {
@@ -486,7 +520,7 @@ public partial class NSpectateScreenMirror : Control
                 screen.GetNode<Control>("%InspectPrompt").Visible = false;
                 _cardRow = screen.GetNode<Control>("UI/CardRow");
                 _alternativeRow = screen.GetNode<Control>("UI/RewardAlternatives");
-                if (SpectateConfig.ViewUpgradesBox)
+                if (SpectateConfig.ViewUpgradesBox && !_windowed)
                 {
                     // The same box our own reward screen gets (ViewUpgradesPatches), here only ever for us to look with.
                     ViewUpgradesBox.AddTo(screen, ticked =>
@@ -1339,7 +1373,8 @@ public partial class NSpectateScreenMirror : Control
     /// <summary>
     /// A potion reward makes its icon node once and hands the same one out every time. The last copy of this screen
     /// took it down along with its button, so the next button would be given a freed node and fail to build. Let it
-    /// make a fresh one. Only we ever show a teammate's reward, so nothing else is holding on to that node.
+    /// make a fresh one. Same when another copy still has it up, which lasts a frame on the way from a mini window to full
+    /// screen: that copy keeps the node it has. Only we ever show a teammate's reward, so nothing else holds on to it.
     /// </summary>
     private static void ForgetFreedIcons(Reward reward)
     {
@@ -1350,7 +1385,8 @@ public partial class NSpectateScreenMirror : Control
                 ForgetFreedIcons(inner);
             }
         }
-        else if (reward is PotionReward potion && potion._icon != null && !GodotObject.IsInstanceValid(potion._icon))
+        else if (reward is PotionReward { _icon: { } icon } potion
+                 && (!GodotObject.IsInstanceValid(icon) || icon.GetParent() != null))
         {
             potion._icon = null;
         }
@@ -1418,7 +1454,8 @@ public partial class NSpectateScreenMirror : Control
     /// </summary>
     private void ShowCardTips(CardModel? card)
     {
-        if (card == _tipCard)
+        // Tips go on the real screen, where a copy inside a window's picture has no place to put them.
+        if (card == _tipCard || _windowed)
         {
             return;
         }
@@ -1545,6 +1582,10 @@ public partial class NSpectateScreenMirror : Control
         Color shade = _backstop.Modulate;
         shade.A = _mode is Mode.Shop or Mode.Event or Mode.Sphere or Mode.RestSite ? 0f : 1f;
         _backstop.Modulate = shade;
+        if (_windowed)
+        {
+            return;
+        }
 
         // Our campfire's options are faded in and out by our own room (after picking one, say), which would bring them
         // back over theirs; they are switched off instead. Nothing of the room's looks at whether they are visible.
@@ -1606,7 +1647,31 @@ public partial class NSpectateScreenMirror : Control
         {
             return null;
         }
-        return _sync.GetControlSpaceFocusPosition(_player.NetId, this);
+        // What GetControlSpaceFocusPosition does while no map is open. With our own map open it reads everybody's cursor
+        // as a place on the map, and a mini window can be up then; whoever we show here is never on the map.
+        PeerInputSynchronizer.PeerInputState state = _sync.GetOrCreateStateForPlayer(_player.NetId);
+        return NetCursorHelper.GetControlSpacePosition(
+            state.isUsingController ? state.controllerFocusPosition : state.netMousePosition, this);
+    }
+
+    /// <summary>The card at a point on the copy, for reading it from a mini window.</summary>
+    public CardModel? CardAt(Vector2 point)
+    {
+        if (_screen == null || !GodotObject.IsInstanceValid(_screen))
+        {
+            return null;
+        }
+        // Going through the whole screen is too much for every frame, and the cards on it rarely change.
+        const ulong lookupInterval = 200;
+        ulong now = Time.GetTicksMsec();
+        if (now - _cardNodesAt > lookupInterval)
+        {
+            _cardNodesAt = now;
+            _cardNodes = _screen.FindChildren("*", owned: false).OfType<NCard>().ToList();
+        }
+        Rect2 face = new(NCard.defaultSize * -0.5f, NCard.defaultSize);
+        return _cardNodes.LastOrDefault(c => GodotObject.IsInstanceValid(c) && c.IsVisibleInTree()
+                                             && face.HasPoint(c.GetGlobalTransform().AffineInverse() * point))?.Model;
     }
 
     /// <summary>The game's own remote cursor, owned by us so it shows whichever screen we are on.</summary>
@@ -1626,6 +1691,18 @@ public partial class NSpectateScreenMirror : Control
         OnInputStateChanged(_player.NetId);
     }
 
+    /// <summary>
+    /// On Windows the game keeps a teammate's cursor the size of ours in real pixels, whatever the screen it is on is
+    /// stretched to. Inside a window's picture that makes it huge, so there it is brought back to scale.
+    /// </summary>
+    private void FitCursor()
+    {
+        if (_windowed && _cursor != null && GodotObject.IsInstanceValid(_cursor) && OS.GetName() == "Windows")
+        {
+            _cursor.Scale = GetViewport().GetStretchTransform().Scale / GetTree().Root.GetStretchTransform().Scale;
+        }
+    }
+
     private void OnInputStateChanged(ulong playerId)
     {
         if (_player == null || playerId != _player.NetId || _sync == null || _cursor == null
@@ -1633,7 +1710,7 @@ public partial class NSpectateScreenMirror : Control
         {
             return;
         }
-        _cursor.SetNextPosition(_sync.GetControlSpaceFocusPosition(playerId, this));
+        _cursor.SetNextPosition(CursorPosition()!.Value);
         _cursor.UpdateImage(_sync.GetMouseDown(playerId), DrawingMode.None);
     }
 
@@ -1662,6 +1739,8 @@ public partial class NSpectateScreenMirror : Control
             _screen.QueueFreeSafely();
         }
         _screen = null;
+        _cardNodes.Clear();
+        _cardNodesAt = 0;
         _cardRow = null;
         _rewardList = null;
         _alternativeRow = null;
