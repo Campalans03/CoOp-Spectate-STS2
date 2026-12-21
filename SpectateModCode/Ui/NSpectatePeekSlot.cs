@@ -116,7 +116,12 @@ public partial class NSpectatePeekSlot : Control
         bool watching = !IsMe && SpectateController.Target == _player;
 
         DrawRect(box, backgroundColor);
-        if (_icon != null)
+        if (!GodotObject.IsInstanceValid(_icon))
+        {
+            // The slot outlives the room that supplied its cached texture.
+            _icon = Safe.Run<Texture2D?>("reload the player box icon", () => _player.Character.IconTexture, null);
+        }
+        if (GodotObject.IsInstanceValid(_icon))
         {
             DrawTextureRect(_icon, box.Grow(-iconInset), tile: false);
         }
