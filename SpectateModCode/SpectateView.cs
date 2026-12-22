@@ -78,7 +78,9 @@ public static class SpectateView
         OnViewChanged(SpectateController.Viewed);
     }
 
-    public static void Uninstall()
+    public static bool IsAttachedTo(NCombatUi ui) => ReferenceEquals(_ui, ui);
+
+    public static void Uninstall(bool exiting = false)
     {
         if (_ui == null)
         {
@@ -95,14 +97,22 @@ public static class SpectateView
             // RunManager can already be torn down on some exit paths; then there is nothing to unsubscribe from.
         }
 
-        // A teammate picked by hand stays picked after combat, so nothing else is going to hand our board back.
-        RestoreCombatUi();
+        // Children have already unsubscribed in _ExitTree. Rebinding them now would
+        // subscribe the outgoing counters to the local player's combat state again.
+        if (!exiting)
+        {
+            RestoreCombatUi();
+        }
+        else if (_localEnergyCounter is { } orb && GodotObject.IsInstanceValid(orb) && orb.GetParent() == null)
+        {
+            orb.QueueFreeSafely();
+        }
         // Normally the restore above has already let go of these; a failed restore must not leave them listening.
         foreach (NCombatCardPile button in new List<NCombatCardPile>(remoteCounters.Keys))
         {
             StopCountingRemote(button);
         }
-        if (GodotObject.IsInstanceValid(_ui.Hand))
+        if (!exiting && GodotObject.IsInstanceValid(_ui.Hand))
         {
             _ui.Hand.CardHolderContainer.Visible = true;
         }

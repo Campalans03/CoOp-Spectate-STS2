@@ -38,18 +38,27 @@ public static class CombatUiPatches
 
     [HarmonyPrefix]
     [HarmonyPatch("_ExitTree")]
-    public static void BeforeExitTree()
+    public static void BeforeExitTree(NCombatUi __instance)
     {
-        Teardown();
+        Safe.Run("detach the exiting combat UI", () =>
+        {
+            if (SpectateView.IsAttachedTo(__instance))
+            {
+                Teardown(exiting: true);
+            }
+        });
     }
 
     /// <summary>
-    /// Detach before uninstall: detaching ends an auto-picked spectate while the view is still listening, so the
-    /// relics and potions follow. A teammate picked by hand stays picked, so the uninstall puts our own hand and
-    /// combat UI back by itself either way.
+    /// Normally detaching ends an auto-picked spectate while the view is still listening.
+    /// On tree exit the controls are gone, so unsubscribe before detaching can change the view.
     /// </summary>
-    private static void Teardown()
+    private static void Teardown(bool exiting = false)
     {
+        if (exiting)
+        {
+            Safe.Run("release the exiting spectate view", () => SpectateView.Uninstall(exiting: true));
+        }
         try
         {
             SpectateController.DetachFromCombat();
@@ -59,13 +68,9 @@ public static class CombatUiPatches
             MainFile.Logger.Error($"Failed to detach the spectate controller: {e}");
         }
 
-        try
+        if (!exiting)
         {
-            SpectateView.Uninstall();
-        }
-        catch (Exception e)
-        {
-            MainFile.Logger.Error($"Failed to tear down the spectate view: {e}");
+            Safe.Run("tear down the spectate view", () => SpectateView.Uninstall());
         }
 
         try
