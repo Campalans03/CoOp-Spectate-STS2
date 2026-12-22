@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Multiplayer.Game;
@@ -63,10 +64,10 @@ public partial class NSpectateSelectionSync : Node
         }
 
         bool selecting = _hand.IsInCardSelection;
-        if (selecting && SpectateController.Viewed != null)
+        if (SpectateController.Viewed != null && (selecting || IsChoosingInCombat()))
         {
-            // Something made us pick from our own hand while another was covering it. The choice needs our real hand,
-            // so drop the view right away.
+            // Something made us pick, from our own hand or from a screen of ours (a teammate's Attack Potion or Tutor),
+            // while we were watching somebody else. The fight waits for that choice, so drop the view right away.
             SpectateController.Stop();
         }
 
@@ -75,6 +76,15 @@ public partial class NSpectateSelectionSync : Node
         {
             Send(marked);
         }
+    }
+
+    /// <summary>
+    /// Only while the fight is on: rewards and the like wait for us, so those can stay pending while we watch.
+    /// </summary>
+    private static bool IsChoosingInCombat()
+    {
+        return CombatManager.Instance.IsInProgress
+            && Safe.Run("check for a choice in combat", NSpectateScreenMirror.HasLocalChoice, false);
     }
 
     private void Send(IReadOnlyList<CardModel> marked)

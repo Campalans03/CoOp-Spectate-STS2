@@ -1642,7 +1642,8 @@ public partial class NSpectateScreenMirror : Control
         }
     }
 
-    private static bool HasLocalChoice()
+    /// <summary>Is one of our own screens waiting for us to pick something?</summary>
+    internal static bool HasLocalChoice()
     {
         return NOverlayStack.Instance?.Peek() switch
         {
