@@ -131,5 +131,31 @@
   "SPECTATEMOD-SHOW_OWN_ENERGY.description": "While the combat UI shows a teammate's energy, keep a smaller orb with yours beside it.",
 
   "SPECTATEMOD-VIEW_UPGRADES_BOX.title": "View Upgrades on card rewards and piles",
-  "SPECTATEMOD-VIEW_UPGRADES_BOX.description": "Add the forge's View Upgrades box to the card reward screen and the draw, discard and exhaust piles, to see every card upgraded at once. It only changes the pictures: the card you pick is the one offered."
+  "SPECTATEMOD-VIEW_UPGRADES_BOX.description": "Add the forge's View Upgrades box to the card reward screen and the draw, discard and exhaust piles, to see every card upgraded at once. It only changes the pictures: the card you pick is the one offered.",
+
+  "SPECTATEMOD-UI.SPECTATE": "Spectate",
+  "SPECTATEMOD-UI.SPECTATING": "Spectating {Player}",
+  "SPECTATEMOD-UI.ON_MAP": "on the map",
+  "SPECTATEMOD-UI.CHOOSING_REWARDS": "choosing rewards",
+  "SPECTATEMOD-UI.CHOOSING_CARDS": "choosing cards",
+  "SPECTATEMOD-UI.VIEWING_DECK": "looking at their deck",
+  "SPECTATEMOD-UI.VIEWING_CARDS": "looking at cards",
+  "SPECTATEMOD-UI.PICKING_RELIC": "picking a relic",
+  "SPECTATEMOD-UI.IN_MENU": "in the menu",
+  "SPECTATEMOD-UI.IN_COMPENDIUM": "in the compendium",
+  "SPECTATEMOD-UI.VIEWING_TEAMMATE": "looking at a teammate",
+  "SPECTATEMOD-UI.IN_SHOP": "in the shop",
+  "SPECTATEMOD-UI.AT_TREASURE": "at the treasure",
+  "SPECTATEMOD-UI.IN_EVENT": "in an event",
+  "SPECTATEMOD-UI.AT_REST_SITE": "at the rest site",
+  "SPECTATEMOD-UI.DEFEATED": "defeated",
+  "SPECTATEMOD-UI.AIMING": "aiming",
+  "SPECTATEMOD-UI.AIMING_AT": "aiming at {Target}",
+  "SPECTATEMOD-UI.TURN_ENDED": "turn ended",
+  "SPECTATEMOD-UI.SHOW_HAND": "show only the hand",
+  "SPECTATEMOD-UI.SHOW_FIGHT": "show the whole fight",
+  "SPECTATEMOD-UI.RESTORE": "restore",
+  "SPECTATEMOD-UI.MINIMISE": "minimise",
+  "SPECTATEMOD-UI.FULL_SCREEN": "watch full screen",
+  "SPECTATEMOD-UI.CLOSE": "close"
 }

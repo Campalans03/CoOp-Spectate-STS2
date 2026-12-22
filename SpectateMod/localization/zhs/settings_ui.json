@@ -1,0 +1,161 @@
+{
+  "SPECTATEMOD.mod_title": "联机观战 (Co-op Spectate)",
+
+  "SPECTATEMOD-SPECTATING.title": "观战",
+  "SPECTATEMOD-WHAT_GETS_REPLACED.title": "替换内容",
+  "SPECTATEMOD-INDICATORS.title": "提示标识",
+  "SPECTATEMOD-HOTKEYS.title": "快捷键",
+  "SPECTATEMOD-CARD_VIEWS.title": "卡牌查看",
+  "SPECTATEMOD-TROUBLESHOOTING.title": "问题排查",
+
+  "SPECTATEMOD-COPY_ERROR_REPORT.title": "反馈错误",
+  "SPECTATEMOD-COPY_ERROR_REPORT.description": "将一份简短的报告复制到剪贴板，内容包括游戏和模组版本、你的其他模组，以及本次和上次游戏中的错误。反馈问题时粘贴即可。报告不包含 Steam ID 和你的 Windows 用户名。",
+  "SPECTATEMOD-COPY_ERROR_REPORT_BUTTON.title": "复制错误报告",
+  "SPECTATEMOD-COPY_ERROR_REPORT_COPIED.title": "已复制！",
+
+  "SPECTATEMOD-ENABLE_HOTKEYS.title": "启用快捷键",
+  "SPECTATEMOD-ENABLE_HOTKEYS.description": "使用下方的按键观战某位玩家或停止观战。",
+
+  "SPECTATEMOD-HOTKEY_MODIFIER.title": "快捷键组合键",
+  "SPECTATEMOD-HOTKEY_MODIFIER.description": "使用每个快捷键时需要同时按住的键。单独按数字键原本用于选择手牌；如果设为“无”，快捷键会占用该按键。",
+
+  "SPECTATEMOD-SPECTATE_PLAYER1_KEY.title": "观战玩家 1",
+  "SPECTATEMOD-SPECTATE_PLAYER1_KEY.description": "观战右侧第一个方框中的玩家。如果那是你自己，则停止观战。",
+  "SPECTATEMOD-SPECTATE_PLAYER2_KEY.title": "观战玩家 2",
+  "SPECTATEMOD-SPECTATE_PLAYER2_KEY.description": "观战右侧第二个方框中的玩家。如果那是你自己，则停止观战。",
+  "SPECTATEMOD-SPECTATE_PLAYER3_KEY.title": "观战玩家 3",
+  "SPECTATEMOD-SPECTATE_PLAYER3_KEY.description": "观战右侧第三个方框中的玩家。如果那是你自己，则停止观战。",
+  "SPECTATEMOD-SPECTATE_PLAYER4_KEY.title": "观战玩家 4",
+  "SPECTATEMOD-SPECTATE_PLAYER4_KEY.description": "观战右侧第四个方框中的玩家。如果那是你自己，则停止观战。",
+  "SPECTATEMOD-STOP_SPECTATING_KEY.title": "停止观战",
+  "SPECTATEMOD-STOP_SPECTATING_KEY.description": "返回你自己的画面。",
+
+  "SPECTATEMOD-HOTKEY_MODIFIER.None": "无",
+  "SPECTATEMOD-HOTKEY_MODIFIER.Ctrl": "Ctrl",
+  "SPECTATEMOD-HOTKEY_MODIFIER.Shift": "Shift",
+  "SPECTATEMOD-HOTKEY_MODIFIER.Alt": "Alt",
+
+  "SPECTATEMOD-HOTKEY.None": "无",
+  "SPECTATEMOD-HOTKEY.Key1": "1",
+  "SPECTATEMOD-HOTKEY.Key2": "2",
+  "SPECTATEMOD-HOTKEY.Key3": "3",
+  "SPECTATEMOD-HOTKEY.Key4": "4",
+  "SPECTATEMOD-HOTKEY.Key5": "5",
+  "SPECTATEMOD-HOTKEY.Key6": "6",
+  "SPECTATEMOD-HOTKEY.Key7": "7",
+  "SPECTATEMOD-HOTKEY.Key8": "8",
+  "SPECTATEMOD-HOTKEY.Key9": "9",
+  "SPECTATEMOD-HOTKEY.Key0": "0",
+  "SPECTATEMOD-HOTKEY.Kp1": "小键盘 1",
+  "SPECTATEMOD-HOTKEY.Kp2": "小键盘 2",
+  "SPECTATEMOD-HOTKEY.Kp3": "小键盘 3",
+  "SPECTATEMOD-HOTKEY.Kp4": "小键盘 4",
+  "SPECTATEMOD-HOTKEY.Kp5": "小键盘 5",
+  "SPECTATEMOD-HOTKEY.Kp6": "小键盘 6",
+  "SPECTATEMOD-HOTKEY.Kp7": "小键盘 7",
+  "SPECTATEMOD-HOTKEY.Kp8": "小键盘 8",
+  "SPECTATEMOD-HOTKEY.Kp9": "小键盘 9",
+  "SPECTATEMOD-HOTKEY.Kp0": "小键盘 0",
+  "SPECTATEMOD-HOTKEY.Quoteleft": "`",
+
+  "SPECTATEMOD-AUTO_SPECTATE_AFTER_END_TURN.title": "结束回合后自动观战",
+  "SPECTATEMOD-AUTO_SPECTATE_AFTER_END_TURN.description": "自动切换到一位仍然存活且尚未结束回合的队友。",
+
+  "SPECTATEMOD-MANUAL_SPECTATE_ON_CLICK.title": "点击队友进行观战",
+  "SPECTATEMOD-MANUAL_SPECTATE_ON_CLICK.description": "点击队友即可开始或停止观战。点击你自己的角色可停止观战。",
+
+  "SPECTATEMOD-SHOW_SPECTATE_BUTTONS.title": "队伍列表中的观战按钮",
+  "SPECTATEMOD-SHOW_SPECTATE_BUTTONS.description": "在左上角队伍列表中每位玩家的图标旁显示一个眼睛按钮，用于开始或停止观战。",
+
+  "SPECTATEMOD-AUTO_SPECTATE_ON_DEATH.title": "死亡后自动观战",
+  "SPECTATEMOD-AUTO_SPECTATE_ON_DEATH.description": "你死亡后立即开始观战队友。优先选择仍在进行回合的队友，否则选择任意一位存活的队友。",
+
+  "SPECTATEMOD-PREFERRED_TEAMMATE_SLOT.title": "优先观战的队友位置",
+  "SPECTATEMOD-PREFERRED_TEAMMATE_SLOT.description": "自动观战时优先选择的队友。0 表示选择第一位符合条件的队友。如果优先的队友已死亡或已结束回合，则改为观战另一位符合条件的队友。",
+
+  "SPECTATEMOD-SHOW_HAND_PEEK_BAR.title": "屏幕右侧的玩家方框",
+  "SPECTATEMOD-SHOW_HAND_PEEK_BAR.description": "整局游戏中，在屏幕右侧为每位玩家显示一个小方框。点击方框即可观战该玩家，再次点击或点击你自己的方框即可返回。",
+
+  "SPECTATEMOD-DRAW_ON_CLICK.title": "在队友的屏幕上绘画",
+  "SPECTATEMOD-DRAW_ON_CLICK.description": "观战时，按住鼠标右键并拖动，即可在队友的屏幕上绘画。其他正在观战该队友的玩家也能看到，线条稍后会自动消失。双方都需要安装本模组。",
+
+  "SPECTATEMOD-USE_MINI_WINDOWS.title": "迷你窗口",
+  "SPECTATEMOD-USE_MINI_WINDOWS.description": "点击队友名字旁的窗口按钮，或在战斗中用鼠标中键点击队友，即可在小窗口中观战，同时继续自己的游戏。战斗中显示队友的手牌，其他时候显示队友打开的商店、事件、奖励和选牌画面。拖动顶部栏可移动窗口，拖动角落可调整大小。战斗中，窗口上的按钮可在“仅手牌”和“整场战斗”之间切换。每位队友都可以各开一个窗口。",
+
+  "SPECTATEMOD-REPLACE_HAND.title": "替换手牌",
+  "SPECTATEMOD-REPLACE_HAND.description": "显示所观战队友的手牌，代替你自己的手牌。",
+
+  "SPECTATEMOD-REPLACE_COMBAT_UI.title": "替换战斗界面",
+  "SPECTATEMOD-REPLACE_COMBAT_UI.description": "让抽牌堆、弃牌堆、消耗牌堆、能量和辉星计数显示所观战队友的数据。",
+
+  "SPECTATEMOD-REPLACE_RELICS.title": "替换遗物",
+  "SPECTATEMOD-REPLACE_RELICS.description": "在顶部栏显示所观战队友的遗物，代替你自己的遗物。",
+
+  "SPECTATEMOD-REPLACE_POTIONS.title": "替换药水",
+  "SPECTATEMOD-REPLACE_POTIONS.description": "在顶部栏显示所观战队友的药水，代替你自己的药水。只能查看，不能使用。",
+
+  "SPECTATEMOD-REPLACE_GOLD_AND_HP.title": "替换金币、生命值和头像",
+  "SPECTATEMOD-REPLACE_GOLD_AND_HP.description": "在顶部栏显示所观战队友的金币、生命值和角色头像，代替你自己的。",
+
+  "SPECTATEMOD-REPLACE_DECK.title": "替换牌组",
+  "SPECTATEMOD-REPLACE_DECK.description": "在顶部栏显示所观战队友的牌组，代替你自己的牌组：包括卡牌数量，以及打开后看到的卡牌。",
+
+  "SPECTATEMOD-REPLACE_HEALTH_BARS.title": "像自己的一样显示队友的生命条",
+  "SPECTATEMOD-REPLACE_HEALTH_BARS.description": "始终显示所观战队友及其宠物（如奥斯提）的生命条，就像平时显示你自己的那样。你自己的生命条仅在鼠标指向你的角色时显示。",
+
+  "SPECTATEMOD-SWAP_COMBAT_POSITIONS.title": "将队友移到你的位置",
+  "SPECTATEMOD-SWAP_COMBAT_POSITIONS.description": "将所观战的队友移到战场最前方你的位置，而你则退回到其他队友之中。",
+
+  "SPECTATEMOD-INTENTS_FOR_WATCHED.title": "敌人对队友的意图",
+  "SPECTATEMOD-INTENTS_FOR_WATCHED.description": "敌人的攻击显示所观战队友将受到的伤害，而不是你将受到的伤害，并计入其自身的能力效果（如易伤）。",
+
+  "SPECTATEMOD-ENEMY_POWERS_FOR_WATCHED.title": "敌人对队友的效果",
+  "SPECTATEMOD-ENEMY_POWERS_FOR_WATCHED.description": "显示敌人针对所观战队友的效果，而不是针对你的效果，例如无厌沙虫的倒计时，或偷窃草蜢从队友那里偷走的牌。",
+
+  "SPECTATEMOD-MIRROR_HOVER.title": "同步卡牌悬停",
+  "SPECTATEMOD-MIRROR_HOVER.description": "抬起队友正在查看的牌。",
+
+  "SPECTATEMOD-INSPECT_TEAMMATE_CARDS.title": "用鼠标查看队友的牌",
+  "SPECTATEMOD-INSPECT_TEAMMATE_CARDS.description": "将鼠标指向所观战队友的手牌即可将其抬起并阅读，不受队友当前操作影响。",
+
+  "SPECTATEMOD-SHOW_CARD_PLAY_VISUALS.title": "显示出牌和目标选择",
+  "SPECTATEMOD-SHOW_CARD_PLAY_VISUALS.description": "在你的画面中显示队友的目标箭头和选择标记。",
+
+  "SPECTATEMOD-SHOW_SPECTATING_LABEL.title": "显示“正在观战”标签",
+  "SPECTATEMOD-SHOW_SPECTATING_LABEL.description": "在屏幕顶部显示你正在观战的玩家的名字。",
+
+  "SPECTATEMOD-SHOW_SPECTATING_BORDER.title": "显示红色屏幕边框",
+  "SPECTATEMOD-SHOW_SPECTATING_BORDER.description": "观战时在屏幕四周显示红色边框。",
+
+  "SPECTATEMOD-SHOW_OWN_ENERGY.title": "显示自己的能量",
+  "SPECTATEMOD-SHOW_OWN_ENERGY.description": "当战斗界面显示队友的能量时，在旁边保留一个较小的图标显示你自己的能量。",
+
+  "SPECTATEMOD-VIEW_UPGRADES_BOX.title": "在卡牌奖励和牌堆中查看升级",
+  "SPECTATEMOD-VIEW_UPGRADES_BOX.description": "在卡牌奖励画面以及抽牌堆、弃牌堆和消耗牌堆中加入升级卡牌时的“查看升级”选项，一次查看所有牌升级后的样子。这只会改变显示效果：你选择的仍是原本提供的牌。",
+
+  "SPECTATEMOD-UI.SPECTATE": "观战",
+  "SPECTATEMOD-UI.SPECTATING": "正在观战 {Player}",
+  "SPECTATEMOD-UI.ON_MAP": "正在看地图",
+  "SPECTATEMOD-UI.CHOOSING_REWARDS": "正在选择奖励",
+  "SPECTATEMOD-UI.CHOOSING_CARDS": "正在选牌",
+  "SPECTATEMOD-UI.VIEWING_DECK": "正在查看牌组",
+  "SPECTATEMOD-UI.VIEWING_CARDS": "正在查看卡牌",
+  "SPECTATEMOD-UI.PICKING_RELIC": "正在选择遗物",
+  "SPECTATEMOD-UI.IN_MENU": "在菜单中",
+  "SPECTATEMOD-UI.IN_COMPENDIUM": "正在查看百科大全",
+  "SPECTATEMOD-UI.VIEWING_TEAMMATE": "正在查看队友",
+  "SPECTATEMOD-UI.IN_SHOP": "在商店",
+  "SPECTATEMOD-UI.AT_TREASURE": "在宝箱房",
+  "SPECTATEMOD-UI.IN_EVENT": "在事件中",
+  "SPECTATEMOD-UI.AT_REST_SITE": "在休息处",
+  "SPECTATEMOD-UI.DEFEATED": "已倒下",
+  "SPECTATEMOD-UI.AIMING": "正在选择目标",
+  "SPECTATEMOD-UI.AIMING_AT": "正在瞄准 {Target}",
+  "SPECTATEMOD-UI.TURN_ENDED": "已结束回合",
+  "SPECTATEMOD-UI.SHOW_HAND": "仅显示手牌",
+  "SPECTATEMOD-UI.SHOW_FIGHT": "显示整场战斗",
+  "SPECTATEMOD-UI.RESTORE": "还原",
+  "SPECTATEMOD-UI.MINIMISE": "最小化",
+  "SPECTATEMOD-UI.FULL_SCREEN": "全屏观战",
+  "SPECTATEMOD-UI.CLOSE": "关闭"
+}

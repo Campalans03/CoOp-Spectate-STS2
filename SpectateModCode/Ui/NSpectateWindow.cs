@@ -335,10 +335,10 @@ public partial class NSpectateWindow : Control
             {
                 return i switch
                 {
-                    0 => _layout.FullView ? "show only the hand" : "show the whole fight",
-                    1 => _layout.Minimised ? "restore" : "minimise",
-                    2 => "watch full screen",
-                    _ => "close"
+                    0 => _layout.FullView ? Texts.Get("SHOW_HAND") : Texts.Get("SHOW_FIGHT"),
+                    1 => _layout.Minimised ? Texts.Get("RESTORE") : Texts.Get("MINIMISE"),
+                    2 => Texts.Get("FULL_SCREEN"),
+                    _ => Texts.Get("CLOSE")
                 };
             }
         }
@@ -780,20 +780,20 @@ public partial class NSpectateWindow : Control
     {
         if (Player.Creature is not { IsAlive: true })
         {
-            return "defeated";
+            return Texts.Get("DEFEATED");
         }
         if (play.IsTargeting)
         {
-            return play.Aimed == null ? "aiming" : $"aiming at {play.Aimed.Entity.Name}";
+            return play.Aimed == null ? Texts.Get("AIMING") : Texts.Get("AIMING_AT", "Target", play.Aimed.Entity.Name);
         }
         if (HandSelection.GetChoice(Player) != null)
         {
-            return "choosing cards";
+            return Texts.Get("CHOOSING_CARDS");
         }
         if (NSpectateRunUi.DescribeScreen(Player) is { } where)
         {
             return where;
         }
-        return CombatState != null && CombatManager.Instance.IsPlayerReadyToEndTurn(Player) ? "turn ended" : "";
+        return CombatState != null && CombatManager.Instance.IsPlayerReadyToEndTurn(Player) ? Texts.Get("TURN_ENDED") : "";
     }
 }

@@ -221,7 +221,8 @@ if ($isNew) {
     $lines += "  `"visibility`" `"$Visibility`""
 }
 if ($isNew -or $UpdateDescription) {
-    $lines += "  `"title`" `"Co-op Spectate`""
+    # Spelled as character codes so the title survives whatever encoding this file is read with.
+    $lines += "  `"title`" `"Co-op Spectate [ENG/$([char]0x4E2D)$([char]0x6587)]`""
     $lines += "  `"description`" $(Format-VdfValue $description)"
 }
 $lines += '}'

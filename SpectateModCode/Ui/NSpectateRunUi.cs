@@ -73,6 +73,7 @@ public partial class NSpectateRunUi : Control
         _label.SetAnchorsPreset(LayoutPreset.TopWide);
         _label.OffsetTop = 24f;
         _label.OffsetBottom = 90f;
+        Texts.UseLocaleFont(_label);
         _label.AddThemeFontSizeOverride("font_size", 40);
         _label.AddThemeColorOverride("font_color", new Color(1f, 0.92f, 0.86f));
         _label.AddThemeColorOverride("font_outline_color", new Color(0f, 0f, 0f, 0.8f));
@@ -338,7 +339,7 @@ public partial class NSpectateRunUi : Control
 
     private static string Describe(Player viewed)
     {
-        string text = $"Spectating {SpectateController.GetDisplayName(viewed)}";
+        string text = Texts.Get("SPECTATING", "Player", SpectateController.GetDisplayName(viewed));
         string? where = DescribeScreen(viewed);
         return where == null ? text : $"{text} - {where}";
     }
@@ -353,15 +354,15 @@ public partial class NSpectateRunUi : Control
         NetScreenType screen = sync?.GetScreenType(player.NetId) ?? NetScreenType.None;
         return screen switch
         {
-            NetScreenType.Map => "on the map",
-            NetScreenType.Rewards => "choosing rewards",
-            NetScreenType.CardSelection => "choosing cards",
-            NetScreenType.DeckView => "looking at their deck",
-            NetScreenType.CardPile or NetScreenType.SimpleCardsView => "looking at cards",
-            NetScreenType.SharedRelicPicking => "picking a relic",
-            NetScreenType.Settings or NetScreenType.PauseMenu or NetScreenType.Feedback => "in the menu",
-            NetScreenType.Compendium => "in the compendium",
-            NetScreenType.RemotePlayerExpandedState => "looking at a teammate",
+            NetScreenType.Map => Texts.Get("ON_MAP"),
+            NetScreenType.Rewards => Texts.Get("CHOOSING_REWARDS"),
+            NetScreenType.CardSelection => Texts.Get("CHOOSING_CARDS"),
+            NetScreenType.DeckView => Texts.Get("VIEWING_DECK"),
+            NetScreenType.CardPile or NetScreenType.SimpleCardsView => Texts.Get("VIEWING_CARDS"),
+            NetScreenType.SharedRelicPicking => Texts.Get("PICKING_RELIC"),
+            NetScreenType.Settings or NetScreenType.PauseMenu or NetScreenType.Feedback => Texts.Get("IN_MENU"),
+            NetScreenType.Compendium => Texts.Get("IN_COMPENDIUM"),
+            NetScreenType.RemotePlayerExpandedState => Texts.Get("VIEWING_TEAMMATE"),
             NetScreenType.GameOver => null,
             _ => SpectateController.State != null ? null : DescribeRoom()
         };
@@ -372,10 +373,10 @@ public partial class NSpectateRunUi : Control
     {
         return SpectateController.Run?.CurrentRoom?.RoomType switch
         {
-            RoomType.Shop => "in the shop",
-            RoomType.Treasure => "at the treasure",
-            RoomType.Event => "in an event",
-            RoomType.RestSite => "at the rest site",
+            RoomType.Shop => Texts.Get("IN_SHOP"),
+            RoomType.Treasure => Texts.Get("AT_TREASURE"),
+            RoomType.Event => Texts.Get("IN_EVENT"),
+            RoomType.RestSite => Texts.Get("AT_REST_SITE"),
             _ => null
         };
     }

@@ -54,7 +54,7 @@ public partial class NSpectateToggleButton : Control
             CustomMinimumSize = new Vector2(buttonSize, buttonSize),
             Size = new Vector2(buttonSize, buttonSize),
             MouseFilter = MouseFilterEnum.Ignore,
-            TooltipText = "Spectate"
+            TooltipText = Texts.Get("SPECTATE")
         };
 
         NButton hitbox = new()
