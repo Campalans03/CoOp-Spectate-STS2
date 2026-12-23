@@ -3,7 +3,7 @@
   "name": "Co-op Spectate [ENG/中文]",
   "author": "JCampalans",
   "description": "Watch your co-op teammates for the whole run: their turn, their card choices, rewards, shop and events, with their cursor on top. Click a player box on the right to watch them, or middle click it for a mini window.",
-  "version": "v1.6.1",
+  "version": "v1.7.0",
   "min_game_version": "0.111.1",
   "has_pck": true,
   "has_dll": true,
