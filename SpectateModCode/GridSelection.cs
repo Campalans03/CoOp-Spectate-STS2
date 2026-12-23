@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Models;
@@ -28,6 +29,8 @@ public static class GridSelection
 
     public sealed class Choice
     {
+        internal ICombatState? OriginCombat { get; set; }
+
         // A progress message between choices must not pin the next grid to the top.
         internal float? ReportedScroll { get; set; }
 
@@ -64,7 +67,15 @@ public static class GridSelection
 
     public static Choice? GetChoice(Player player)
     {
-        return choices.GetValueOrDefault(player.NetId);
+        var choice = choices.GetValueOrDefault(player.NetId);
+        // Winning the fight can cancel the action without completing its choice task.
+        if (choice?.OriginCombat is { } combat &&
+            (!CombatManager.Instance.IsInProgress || player.Creature.CombatState != combat))
+        {
+            End(player, choice);
+            return null;
+        }
+        return choice;
     }
 
     /// <summary>What they have marked and where they have scrolled. Empty until they say, or if they don't have the mod.</summary>
@@ -77,6 +88,9 @@ public static class GridSelection
 
     public static void Begin(Player player, Choice choice)
     {
+        choice.OriginCombat = CombatManager.Instance.IsInProgress
+            ? player.Creature.CombatState
+            : null;
         choices[player.NetId] = choice;
     }
 
