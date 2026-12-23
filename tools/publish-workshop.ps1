@@ -178,7 +178,8 @@ Keep playing while you watch your teammates in small windows over your screen, o
 [*][b]Outside combat[/b] you see the screen they have open: rewards, card choices, shop, events, Neow, the Crystal Sphere and the rest site, while you use your own.
 [*]They stay open from room to room, over your map too, and fold away when there is nothing to see.
 [*]Drag them, resize them, minimise them, or expand one to full screen. They remember where you put them.
-[*]Point at a card to read it at full size.
+[*]Along the bottom you see the potions they are holding.
+[*]Point at a card, relic or potion to read it at full size.
 [*]They fade and let your mouse through while you play a card of your own.
 [/list]
 

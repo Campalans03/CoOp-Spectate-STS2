@@ -46,7 +46,8 @@ Watch your teammates in small windows over your own screen while you keep playin
 - Drag a window by its top bar and resize it from the corner. It remembers its size, its view and its
   place, with a place of its own for outside combat.
 - Minimise it to its top bar, expand it to full screen, or close it.
-- Point at a card to read it at full size.
+- Along the bottom it shows the potions they are holding.
+- Point at a card, relic or potion to read it at full size.
 - While you play a card of your own the windows fade and let your mouse through.
 
 They stay open from room to room until you close them, and over your map too, so you can see what everybody is still busy

@@ -110,9 +110,9 @@ public partial class NSpectateScreenView : Node
         _room.Texture = null;
     }
 
-    /// <summary>The card at a point on their screen.</summary>
-    public CardModel? CardAt(Vector2 point)
+    /// <summary>The card, relic or potion at a point on their screen.</summary>
+    public AbstractModel? ModelAt(Vector2 point)
     {
-        return _mirror.CardAt(point);
+        return _mirror.ModelAt(point);
     }
 }

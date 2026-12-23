@@ -108,7 +108,8 @@ public partial class NSpectateScreenMirror : Control
 
     /// <summary>The cards on the open copy, and when they were last looked up.</summary>
     private List<NCard> _cardNodes = new();
-    private ulong _cardNodesAt;
+    private List<Control> _itemNodes = new();
+    private ulong _nodesAt;
 
     private Control _backstop = null!;
     private Control? _screen;
@@ -1671,24 +1672,48 @@ public partial class NSpectateScreenMirror : Control
             state.isUsingController ? state.controllerFocusPosition : state.netMousePosition, this);
     }
 
-    /// <summary>The card at a point on the copy, for reading it from a mini window.</summary>
-    public CardModel? CardAt(Vector2 point)
+    /// <summary>The card, relic or potion at a point on the copy, for reading it from a mini window.</summary>
+    public AbstractModel? ModelAt(Vector2 point)
     {
         if (_screen == null || !GodotObject.IsInstanceValid(_screen))
         {
             return null;
         }
-        // Going through the whole screen is too much for every frame, and the cards on it rarely change.
+        // Going through the whole screen is too much for every frame, and what is on it rarely changes.
         const ulong lookupInterval = 200;
         ulong now = Time.GetTicksMsec();
-        if (now - _cardNodesAt > lookupInterval)
+        if (now - _nodesAt > lookupInterval)
         {
-            _cardNodesAt = now;
-            _cardNodes = _screen.FindChildren("*", owned: false).OfType<NCard>().ToList();
+            _nodesAt = now;
+            Godot.Collections.Array<Node> nodes = _screen.FindChildren("*", owned: false);
+            _cardNodes = nodes.OfType<NCard>().ToList();
+            _itemNodes = nodes.Where(n => n is NMerchantRelic or NMerchantPotion or NRewardButton).Cast<Control>().ToList();
         }
         Rect2 face = new(NCard.defaultSize * -0.5f, NCard.defaultSize);
-        return _cardNodes.LastOrDefault(c => GodotObject.IsInstanceValid(c) && c.IsVisibleInTree()
-                                             && face.HasPoint(c.GetGlobalTransform().AffineInverse() * point))?.Model;
+        return _cardNodes.LastOrDefault(c => IsAt(c, face))?.Model
+               ?? _itemNodes.Where(n => GodotObject.IsInstanceValid(n) && IsOnItem(n)).Select(ItemOf).LastOrDefault();
+
+        bool IsAt(Control node, Rect2 area) => GodotObject.IsInstanceValid(node) && node.IsVisibleInTree()
+            && area.HasPoint(node.GetGlobalTransform().AffineInverse() * point);
+
+        bool IsOnItem(Control node)
+        {
+            Control target = node is NMerchantSlot slot ? slot.Hitbox : node;
+            return IsAt(target, new Rect2(Vector2.Zero, target.Size));
+        }
+    }
+
+    /// <summary>The relic or potion a shop slot or a reward button holds.</summary>
+    private static AbstractModel? ItemOf(Control node)
+    {
+        return node switch
+        {
+            NMerchantSlot { Entry: MerchantRelicEntry relic } => relic.Model,
+            NMerchantSlot { Entry: MerchantPotionEntry potion } => potion.Model,
+            NRewardButton { Reward: RelicReward relic } => relic.Relic,
+            NRewardButton { Reward: PotionReward potion } => potion.Potion,
+            _ => null
+        };
     }
 
     /// <summary>The game's own remote cursor, owned by us so it shows whichever screen we are on.</summary>
@@ -1757,7 +1782,8 @@ public partial class NSpectateScreenMirror : Control
         }
         _screen = null;
         _cardNodes.Clear();
-        _cardNodesAt = 0;
+        _itemNodes.Clear();
+        _nodesAt = 0;
         _cardRow = null;
         _rewardList = null;
         _alternativeRow = null;

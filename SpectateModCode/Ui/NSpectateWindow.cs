@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using MegaCrit.Sts2.Core.Combat;
@@ -31,6 +32,8 @@ public partial class NSpectateWindow : Control
     private const float minWidth = 330f;
     private const float maxWidth = 1300f;
     private const float gripSize = 20f;
+    private const float infoMargin = 12f;
+    private const float potionSize = 26f;
 
     /// <summary>How much of the top bar has to stay on screen, so a window can always be dragged back.</summary>
     private const float minOnScreen = 90f;
@@ -86,6 +89,10 @@ public partial class NSpectateWindow : Control
     private Control _runInfo = null!;
     private Label _hp = null!;
     private Label _gold = null!;
+
+    /// <summary>The potions they are holding, at the end of whichever of the two is up.</summary>
+    private Control _potions = null!;
+    private readonly List<PotionModel> _shownPotions = new();
     private Control _grip = null!;
     private Label _status = null!;
     private Label _energy = null!;
@@ -163,13 +170,29 @@ public partial class NSpectateWindow : Control
         }
     }
 
-    /// <summary>The card in this window our mouse is on.</summary>
-    public CardModel? HoveredCard => !_stageClip.IsVisibleInTree() ? null
-        : ShowsScreen ? CardOnScreen()
-        : _hand?.LocalHovered;
+    /// <summary>The card, relic or potion in this window our mouse is on.</summary>
+    public AbstractModel? HoveredModel => !_stageClip.IsVisibleInTree() ? null
+        : HoveredPotion() ?? (ShowsScreen ? ModelOnScreen() : _hand?.LocalHovered);
+
+    private PotionModel? HoveredPotion()
+    {
+        return GetViewport().GuiGetHoveredControl() == this ? PotionAt(GetGlobalMousePosition()) : null;
+    }
+
+    private PotionModel? PotionAt(Vector2 point)
+    {
+        for (int i = 0; i < _shownPotions.Count; i++)
+        {
+            if (_potions.GetChild<Control>(i).GetGlobalRect().HasPoint(point))
+            {
+                return _shownPotions[i];
+            }
+        }
+        return null;
+    }
 
     /// <summary>The picture gets no mouse of its own, so what ours is on is worked out from the outside.</summary>
-    private CardModel? CardOnScreen()
+    private AbstractModel? ModelOnScreen()
     {
         Vector2 mouse = GetGlobalMousePosition();
         if (_screenView == null || GetViewport().GuiGetHoveredControl() != this
@@ -178,7 +201,7 @@ public partial class NSpectateWindow : Control
             return null;
         }
         Vector2 onPicture = _screenPicture.GetGlobalTransform().AffineInverse() * mouse;
-        return _screenView.CardAt(onPicture / _screenPicture.Size * _screen);
+        return _screenView.ModelAt(onPicture / _screenPicture.Size * _screen);
     }
 
     public static NSpectateWindow Create(Player player)
@@ -256,6 +279,9 @@ public partial class NSpectateWindow : Control
         AddCounter(_runInfo, IconOn(bar?.Hp), font, out _hp);
         AddCounter(_runInfo, IconOn(bar?.Gold), font, out _gold);
         this.AddChildSafely(_runInfo);
+        _potions = new HBoxContainer { Name = "Potions", MouseFilter = MouseFilterEnum.Ignore };
+        _potions.AddThemeConstantOverride("separation", 4);
+        this.AddChildSafely(_potions);
 
         this.AddChildSafely(BuildHeader(color, font, energyIcon));
 
@@ -415,7 +441,11 @@ public partial class NSpectateWindow : Control
 
     private void ApplyLayout()
     {
-        float width = Mathf.Clamp(WantedWidth, minWidth, maxWidth);
+        // Never so narrow that their potions end up on top of the numbers.
+        float potions = _potions.GetCombinedMinimumSize().X;
+        float numbers = (CombatState != null ? _info : _runInfo).GetCombinedMinimumSize().X;
+        float needed = infoMargin + numbers + infoMargin + potions + gripSize;
+        float width = Mathf.Clamp(WantedWidth, Mathf.Max(minWidth, needed), maxWidth);
         Vector2 stage = StageSize;
         float scale = width / stage.X;
         float stageHeight = stage.Y * scale;
@@ -427,6 +457,7 @@ public partial class NSpectateWindow : Control
         _stageClip.Visible = !folded;
         _info.Visible = !folded && fighting;
         _runInfo.Visible = !folded && !fighting;
+        _potions.Visible = !folded;
         _grip.Visible = !folded;
         _compactInfo.Visible = _layout.Minimised && fighting;
         // Nothing to switch between while one of their screens is up, and nothing to minimise when folded already.
@@ -452,10 +483,12 @@ public partial class NSpectateWindow : Control
             _hand.Position = fullView ? new Vector2(_screen.X * 0.5f, _screen.Y) : handOrigin;
             _hand.SetBoard(fullView ? _screen : null);
         }
-        _info.Position = new Vector2(12f, headerHeight + stageHeight);
-        _info.Size = new Vector2(width - 12f - gripSize, infoHeight);
+        _info.Position = new Vector2(infoMargin, headerHeight + stageHeight);
+        _info.Size = new Vector2(width - infoMargin - gripSize, infoHeight);
         _runInfo.Position = _info.Position;
         _runInfo.Size = _info.Size;
+        _potions.Position = new Vector2(width - gripSize - potions, _info.Position.Y);
+        _potions.Size = new Vector2(potions, infoHeight);
         _grip.Position = Size - _grip.Size;
         KeepOnScreen();
     }
@@ -583,7 +616,7 @@ public partial class NSpectateWindow : Control
     public void Refresh(Control screen, NPlayerHand? realHand, Texture2D? picture)
     {
         Vector2 size = GetViewportRect().Size;
-        bool changed = KeepUpWithFight(realHand) | _screen != size;
+        bool changed = KeepUpWithFight(realHand) | KeepUpWithPotions() | _screen != size;
         _screen = size;
         // Minimised there is nobody to look at it, so no copy is kept up either. On the map they may have left a choice
         // open behind it, which is not what they are looking at.
@@ -676,6 +709,35 @@ public partial class NSpectateWindow : Control
             _stage.AddChildSafely(_hand);
             _stage.MoveChildSafely(_hand, 0);
             _hand.Bind(Player);
+        }
+        return true;
+    }
+
+    /// <returns>Whether the potions they are holding changed.</returns>
+    private bool KeepUpWithPotions()
+    {
+        List<PotionModel> held = Player.PotionSlots.OfType<PotionModel>().ToList();
+        if (held.SequenceEqual(_shownPotions))
+        {
+            return false;
+        }
+        foreach (Node old in _potions.GetChildren())
+        {
+            _potions.RemoveChildSafely(old);
+            old.QueueFreeSafely();
+        }
+        _shownPotions.Clear();
+        foreach (PotionModel potion in held)
+        {
+            _potions.AddChildSafely(new TextureRect
+            {
+                Texture = Safe.Run<Texture2D?>("load a potion for a mini window", () => potion.Image, null),
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                CustomMinimumSize = new Vector2(potionSize, potionSize),
+                MouseFilter = MouseFilterEnum.Ignore
+            });
+            _shownPotions.Add(potion);
         }
         return true;
     }

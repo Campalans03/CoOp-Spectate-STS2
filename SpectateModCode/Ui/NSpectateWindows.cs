@@ -19,8 +19,8 @@ using MegaCrit.Sts2.Core.Runs;
 namespace SpectateMod.SpectateModCode.Ui;
 
 /// <summary>
-/// Puts up the mini windows <see cref="MiniWindows" /> says are open and takes them down again, and shows the card under
-/// our mouse in any of them at full size beside it, since they are too small to read in place.
+/// Puts up the mini windows <see cref="MiniWindows" /> says are open and takes them down again, and shows the card, relic or
+/// potion under our mouse in any of them at full size beside it, since they are too small to read in place.
 /// </summary>
 public partial class NSpectateWindows : Control
 {
@@ -34,13 +34,13 @@ public partial class NSpectateWindows : Control
     /// <summary>The room we are in, as the windows show it. One picture for all of them.</summary>
     private NSpectateBattlefield _battlefield = null!;
 
-    /// <summary>In front of the windows: the full-size card.</summary>
+    /// <summary>In front of the windows: the full-size card, or what a relic or potion does.</summary>
     private Control _front = null!;
 
     private Control? _previewSlot;
     private NCard? _previewCard;
     private Control? _previewTips;
-    private CardModel? _previewed;
+    private AbstractModel? _previewed;
 
     public static NSpectateWindows Create()
     {
@@ -155,8 +155,8 @@ public partial class NSpectateWindows : Control
         {
             BringToFront(window);
         }
-        NSpectateWindow? pointed = busy ? null : _windows.FirstOrDefault(w => w.HoveredCard != null);
-        ShowPreview(pointed, pointed?.HoveredCard);
+        NSpectateWindow? pointed = busy ? null : _windows.FirstOrDefault(w => w.HoveredModel != null);
+        ShowPreview(pointed, pointed?.HoveredModel);
     }
 
     private static bool IsGameOver()
@@ -246,19 +246,63 @@ public partial class NSpectateWindows : Control
         }
     }
 
-    private void ShowPreview(NSpectateWindow? window, CardModel? card)
+    private void ShowPreview(NSpectateWindow? window, AbstractModel? model)
     {
-        if (window == null || card == null)
+        if (window == null || model == null)
         {
             HidePreview();
             return;
         }
-        if (card == _previewed)
+        if (model == _previewed)
         {
-            PlacePreview(window);
+            // A tip stays where it came up.
+            if (_previewCard != null)
+            {
+                PlacePreview(window);
+            }
             return;
         }
         HidePreview();
+        switch (model)
+        {
+            case CardModel card:
+                ShowCard(window, card);
+                break;
+            case RelicModel relic:
+                ShowTips(window, relic, relic.HoverTips);
+                break;
+            case PotionModel potion:
+                ShowTips(window, potion, potion.HoverTips);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// What the game says about a relic or potion when we point at one of ours, beside the window. Any card it mentions
+    /// goes between the two, where the game would put it on the other side of the tip and so over the window.
+    /// </summary>
+    private void ShowTips(NSpectateWindow window, AbstractModel model, IEnumerable<IHoverTip> tips)
+    {
+        _previewTips = new Control { Name = "Tips", MouseFilter = MouseFilterEnum.Ignore };
+        _front.AddChildSafely(_previewTips);
+        _previewed = model;
+        if (NHoverTipSet.CreateAndShow(_previewTips, tips) is not { } shown)
+        {
+            return;
+        }
+        // Laid out once to learn how much room the cards take.
+        shown.SetAlignment(_previewTips, HoverTipAlignment.Right);
+        float cards = shown.CardHoverTipDimensions.X;
+        float width = NHoverTipSet.hoverTipWidth + cards;
+        float right = window.Position.X + window.Size.X + previewMargin;
+        float left = window.Position.X - previewMargin;
+        bool onRight = right + width <= GetViewportRect().Size.X || left - width < 0f;
+        _previewTips.Position = new Vector2(onRight ? right + cards : left - cards, window.Position.Y);
+        shown.SetAlignment(_previewTips, onRight ? HoverTipAlignment.Right : HoverTipAlignment.Left);
+    }
+
+    private void ShowCard(NSpectateWindow window, CardModel card)
+    {
         if (NCard.Create(card) is not { } node)
         {
             return;
@@ -314,6 +358,10 @@ public partial class NSpectateWindows : Control
         if (_previewSlot != null && GodotObject.IsInstanceValid(_previewSlot))
         {
             _previewSlot.QueueFreeSafely();
+        }
+        else if (_previewTips != null && GodotObject.IsInstanceValid(_previewTips))
+        {
+            _previewTips.QueueFreeSafely();
         }
         _previewTips = null;
         _previewCard = null;
