@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Models;
 
@@ -29,6 +30,8 @@ public static class CardChoice
 
     public sealed class Choice
     {
+        internal ICombatState? OriginCombat { get; set; }
+
         public required Kind Kind { get; init; }
 
         /// <summary>Read live: a reroll swaps the cards of a reward in place. Empty for <see cref="Kind.Bundle" />.</summary>
@@ -48,11 +51,22 @@ public static class CardChoice
 
     public static Choice? Get(Player player)
     {
-        return choices.GetValueOrDefault(player.NetId);
+        var choice = choices.GetValueOrDefault(player.NetId);
+        // Winning the fight can cancel the action without completing its choice task.
+        if (choice?.OriginCombat is { } combat &&
+            (!CombatManager.Instance.IsInProgress || player.Creature.CombatState != combat))
+        {
+            End(player, choice);
+            return null;
+        }
+        return choice;
     }
 
     public static void Begin(Player player, Choice choice)
     {
+        choice.OriginCombat = choice.Kind == Kind.ChooseACard && CombatManager.Instance.IsInProgress
+            ? player.Creature.CombatState
+            : null;
         choices[player.NetId] = choice;
     }
 
