@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Models;
 
@@ -20,6 +21,8 @@ public static class HandSelection
 {
     public sealed class Choice
     {
+        internal ICombatState? OriginCombat { get; set; }
+
         public required string Prompt { get; init; }
 
         public Func<CardModel, bool>? Filter { get; init; }
@@ -72,13 +75,22 @@ public static class HandSelection
 
     public static Choice? GetChoice(Player player)
     {
-        return choices.GetValueOrDefault(player.NetId);
+        Choice? choice = choices.GetValueOrDefault(player.NetId);
+        // Winning the fight can cancel the action without completing its choice task. Nobody is told: this is asked
+        // while the hand is being laid out, and with the fight over there is no hand left to put back.
+        if (choice?.OriginCombat is { } combat
+            && (!CombatManager.Instance.IsInProgress || player.Creature.CombatState != combat))
+        {
+            choices.Remove(player.NetId);
+            return null;
+        }
+        return choice;
     }
 
     /// <summary>Cards the player has marked so far. Empty outside a choice, whatever arrived early.</summary>
     public static IReadOnlyList<CardModel> GetMarked(Player player)
     {
-        if (!choices.ContainsKey(player.NetId) || !marked.TryGetValue(player.NetId, out List<CardModel>? cards))
+        if (GetChoice(player) == null || !marked.TryGetValue(player.NetId, out List<CardModel>? cards))
         {
             return Array.Empty<CardModel>();
         }
@@ -87,6 +99,7 @@ public static class HandSelection
 
     public static void Begin(Player player, Choice choice)
     {
+        choice.OriginCombat = CombatManager.Instance.IsInProgress ? player.Creature.CombatState : null;
         choices[player.NetId] = choice;
         Raise(player.NetId);
     }
