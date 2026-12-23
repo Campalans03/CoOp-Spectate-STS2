@@ -47,6 +47,7 @@ Watch your teammates in small windows over your own screen while you keep playin
   place, with a place of its own for outside combat.
 - Minimise it to its top bar, expand it to full screen, or close it.
 - Along the bottom it shows the potions they are holding.
+- Click their draw, discard or exhaust pile there to look through it in the window, and again to close it.
 - Point at a card, relic or potion to read it at full size.
 - While you play a card of your own the windows fade and let your mouse through.
 

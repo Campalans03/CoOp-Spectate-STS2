@@ -59,12 +59,18 @@ public partial class NSpectateWindow : Control
         Nothing,
         Hand,
         Fight,
-        Screen
+        Screen,
+
+        /// <summary>One of their piles, because we clicked on it. Stays until we close it or the fight ends.</summary>
+        Pile
     }
 
     private Showing _showing;
     private Control _stageClip = null!;
     private Control _stage = null!;
+    private NSpectatePileView _pile = null!;
+    private readonly Dictionary<PileType, Control> _pileCounters = new();
+    private PileType _hoveredPile = PileType.None;
     private TextureRect _picture = null!;
     private TextureRect _cursor = null!;
 
@@ -172,7 +178,12 @@ public partial class NSpectateWindow : Control
 
     /// <summary>The card, relic or potion in this window our mouse is on.</summary>
     public AbstractModel? HoveredModel => !_stageClip.IsVisibleInTree() ? null
-        : HoveredPotion() ?? (ShowsScreen ? ModelOnScreen() : _hand?.LocalHovered);
+        : HoveredPotion() ?? _showing switch
+        {
+            Showing.Pile => GetViewport().GuiGetHoveredControl() == this ? _pile.CardAt(GetGlobalMousePosition()) : null,
+            Showing.Screen => ModelOnScreen(),
+            _ => _hand?.LocalHovered
+        };
 
     private PotionModel? HoveredPotion()
     {
@@ -258,6 +269,8 @@ public partial class NSpectateWindow : Control
             MouseFilter = MouseFilterEnum.Ignore
         };
         _stageClip.AddChildSafely(_screenPicture);
+        _pile = NSpectatePileView.Create();
+        _stageClip.AddChildSafely(_pile);
         this.AddChildSafely(_stageClip);
         if (MiniWindows.ShowsScreens)
         {
@@ -270,9 +283,9 @@ public partial class NSpectateWindow : Control
         _info.AddThemeConstantOverride("separation", 16);
         AddCounter(_info, energyIcon, font, out _energy);
         _starsGroup = AddCounter(_info, Icon("res://images/ui/combat/energy_star.png"), font, out _stars);
-        AddCounter(_info, Icon("res://images/packed/combat_ui/draw_pile.png"), font, out _draw);
-        AddCounter(_info, Icon("res://images/packed/combat_ui/discard_pile.png"), font, out _discard);
-        AddCounter(_info, Icon("res://images/packed/combat_ui/exhaust_pile.png"), font, out _exhaust);
+        AddPile(PileType.Draw, Icon("res://images/packed/combat_ui/draw_pile.png"), font, out _draw);
+        AddPile(PileType.Discard, Icon("res://images/packed/combat_ui/discard_pile.png"), font, out _discard);
+        AddPile(PileType.Exhaust, Icon("res://images/packed/combat_ui/exhaust_pile.png"), font, out _exhaust);
         this.AddChildSafely(_info);
         _runInfo = new HBoxContainer { Name = "RunInfo", MouseFilter = MouseFilterEnum.Ignore };
         _runInfo.AddThemeConstantOverride("separation", 16);
@@ -416,6 +429,73 @@ public partial class NSpectateWindow : Control
         return group;
     }
 
+    /// <summary>A counter that opens its pile in the window, and closes it again.</summary>
+    private void AddPile(PileType pile, Texture2D? icon, Font? font, out Label count)
+    {
+        Control counter = AddCounter(_info, icon, font, out count);
+        counter.MouseFilter = MouseFilterEnum.Stop;
+        counter.MouseDefaultCursorShape = CursorShape.PointingHand;
+        counter.MouseEntered += () => _hoveredPile = pile;
+        counter.MouseExited += () => _hoveredPile = _hoveredPile == pile ? PileType.None : _hoveredPile;
+        counter.GuiInput += inputEvent =>
+        {
+            // On release, like the game's own buttons, so there is still time to slide off it.
+            if (inputEvent is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false } press
+                && new Rect2(Vector2.Zero, counter.Size).HasPoint(press.Position))
+            {
+                Safe.Run("open a pile in a mini window", () => TogglePile(pile));
+            }
+        };
+        _pileCounters[pile] = counter;
+    }
+
+    private void TogglePile(PileType pile)
+    {
+        if (_pile.Pile == pile)
+        {
+            _pile.Close();
+        }
+        else
+        {
+            _pile.Open(pile);
+        }
+        _showing = WhatToShow();
+        ApplyLayout();
+        _pile.Refresh(Player);
+    }
+
+    private static string PileName(PileType pile)
+    {
+        return Texts.Get(pile switch
+        {
+            PileType.Draw => "DRAW_PILE",
+            PileType.Discard => "DISCARD_PILE",
+            _ => "EXHAUST_PILE"
+        });
+    }
+
+    /// <summary>The wheel over an open pile. Over anything else it does nothing, as before.</summary>
+    public override void _GuiInput(InputEvent inputEvent)
+    {
+        base._GuiInput(inputEvent);
+        if (_showing != Showing.Pile || _layout.Minimised || inputEvent is not InputEventMouseButton { Pressed: true } wheel)
+        {
+            return;
+        }
+        int way = wheel.ButtonIndex switch
+        {
+            MouseButton.WheelUp => -1,
+            MouseButton.WheelDown => 1,
+            _ => 0
+        };
+        if (way != 0)
+        {
+            const float rowsPerNotch = 0.5f;
+            _pile.Scroll(way * rowsPerNotch);
+            AcceptEvent();
+        }
+    }
+
     private static Texture2D? Icon(string path)
     {
         return Safe.Run<Texture2D?>("load a mini window icon", () => ResourceLoader.Load<Texture2D>(path), null);
@@ -453,6 +533,7 @@ public partial class NSpectateWindow : Control
         bool fullView = _layout.FullView;
         bool fighting = CombatState != null;
         bool screenUp = _showing == Showing.Screen;
+        bool pileUp = _showing == Showing.Pile;
 
         _stageClip.Visible = !folded;
         _info.Visible = !folded && fighting;
@@ -464,14 +545,20 @@ public partial class NSpectateWindow : Control
         _viewButton.Visible = !folded && !screenUp;
         _viewButton.On = fullView;
         _buttons[1].Visible = _layout.Minimised || !folded;
-        _picture.Visible = !screenUp && fullView;
-        _stage.Visible = !screenUp;
+        _picture.Visible = !screenUp && !pileUp && fullView;
+        _stage.Visible = !screenUp && !pileUp;
+        _pile.Visible = pileUp;
+        foreach ((PileType pile, Control counter) in _pileCounters)
+        {
+            counter.Modulate = pileUp && pile != _pile.Pile ? new Color(1f, 1f, 1f, 0.5f) : Colors.White;
+        }
         _screenPicture.Visible = screenUp;
 
         Size = new Vector2(width, folded ? headerHeight : headerHeight + stageHeight + infoHeight);
         _stageClip.Position = new Vector2(0f, headerHeight);
         _stageClip.Size = new Vector2(width, stageHeight);
         _picture.Size = _stageClip.Size;
+        _pile.Size = _stageClip.Size;
         _screenPicture.Position = -BoardRegion(_screen).Position * scale;
         _screenPicture.Size = _screen * scale;
         _stage.Size = stage;
@@ -517,6 +604,7 @@ public partial class NSpectateWindow : Control
     private void ToggleMinimised()
     {
         _layout.Minimised = !_layout.Minimised;
+        _pile.Close();
         _showing = WhatToShow();
         ApplyLayout();
         MiniWindows.SaveLayouts();
@@ -634,6 +722,7 @@ public partial class NSpectateWindow : Control
             _picture.Texture = picture;
         }
         RefreshScreen(picture);
+        _pile.Refresh(Player);
         _buttons[2].Visible = SpectateController.CanSpectate(Player);
         if (_hand == null || CombatState == null)
         {
@@ -670,12 +759,20 @@ public partial class NSpectateWindow : Control
         Set(_draw, PileType.Draw.GetPile(Player).Cards.Count.ToString());
         Set(_discard, PileType.Discard.GetPile(Player).Cards.Count.ToString());
         Set(_exhaust, PileType.Exhaust.GetPile(Player).Cards.Count.ToString());
-        Set(_status, Hint() ?? Status(play));
+        PileType named = _hoveredPile != PileType.None ? _hoveredPile : _pile.Pile;
+        Set(_status, Hint() ?? (named != PileType.None ? PileName(named) : Status(play)));
     }
 
-    /// <summary>In the order they cover each other for them: a screen of theirs, then the fight.</summary>
+    /// <summary>
+    /// A pile we opened first, since we asked for it. Then in the order they cover each other for them: a screen of
+    /// theirs, then the fight.
+    /// </summary>
     private Showing WhatToShow()
     {
+        if (_pile.Pile != PileType.None)
+        {
+            return Showing.Pile;
+        }
         if (!_layout.Minimised && _screenView is { IsUp: true })
         {
             return Showing.Screen;
@@ -696,6 +793,8 @@ public partial class NSpectateWindow : Control
         }
         CombatState = combat;
         _movedFrom = null;
+        _pile.Close();
+        _hoveredPile = PileType.None;
         _realHand = combat == null ? null : realHand;
         _hand?.QueueFreeSafely();
         _hand = null;

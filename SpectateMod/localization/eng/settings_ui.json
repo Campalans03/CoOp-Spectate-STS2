@@ -157,5 +157,8 @@
   "SPECTATEMOD-UI.RESTORE": "restore",
   "SPECTATEMOD-UI.MINIMISE": "minimise",
   "SPECTATEMOD-UI.FULL_SCREEN": "watch full screen",
-  "SPECTATEMOD-UI.CLOSE": "close"
+  "SPECTATEMOD-UI.CLOSE": "close",
+  "SPECTATEMOD-UI.DRAW_PILE": "draw pile",
+  "SPECTATEMOD-UI.DISCARD_PILE": "discard pile",
+  "SPECTATEMOD-UI.EXHAUST_PILE": "exhaust pile"
 }

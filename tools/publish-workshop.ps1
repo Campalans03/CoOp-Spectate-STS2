@@ -179,6 +179,7 @@ Keep playing while you watch your teammates in small windows over your screen, o
 [*]They stay open from room to room, over your map too, and fold away when there is nothing to see.
 [*]Drag them, resize them, minimise them, or expand one to full screen. They remember where you put them.
 [*]Along the bottom you see the potions they are holding.
+[*]Click their draw, discard or exhaust pile there to look through it in the window, and again to close it.
 [*]Point at a card, relic or potion to read it at full size.
 [*]They fade and let your mouse through while you play a card of your own.
 [/list]
